@@ -1,0 +1,10 @@
+{
+  imports = [ inputs.nix-nspawnery.nixosModules.default ];
+
+  nix-nspawnery.host = {
+    enable = true;
+    cores = @cores@;
+    maxJobs = @maxJobs@;
+    trustedUsers = [ "root" "@sshUser@" ];
+  };
+}

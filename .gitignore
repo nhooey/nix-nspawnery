@@ -1,4 +1,7 @@
 /result
 /result-*
+/nix-jdk
+/.cpcache/
+/.clj-kondo/.cache/
 /.direnv/
 /.agents/skills/

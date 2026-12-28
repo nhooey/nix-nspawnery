@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+jar_path="${appLeydenJar}/share/java/nix-nspawnery.jar"
+mkdir -p "${out}/bin" "${out}/share/java"
+ln -s "${jar_path}" "${out}/share/java/nix-nspawnery.jar"
+
+common_jvm_opts=(
+  -XX:+UseSerialGC
+  -Xms256m
+  -Xmx256m
+  -XX:-UseCompressedOops
+  -XX:+UseCompactObjectHeaders
+  -XX:ActiveProcessorCount=1
+  -XX:-AOTClassLinking
+  -XX:+DisableAttachMechanism
+  -XX:-UsePerfData
+)
+
+export HOME="/homeless-shelter"
+cd "${TMPDIR}"
+
+# Exercise config, catalog, reconcile, IR, and JSON rendering during AOT record.
+set +e
+env -i \
+  HOME="/homeless-shelter" \
+  LANG="C.UTF-8" \
+  LC_ALL="C.UTF-8" \
+  TZ="UTC" \
+  "${pinnedJdk}/bin/java" \
+  "${common_jvm_opts[@]}" \
+  -Xint \
+  -Duser.home="/homeless-shelter" \
+  -Duser.dir="/homeless-shelter" \
+  -Djava.io.tmpdir="/tmp" \
+  -XX:AOTMode=record \
+  -XX:AOTConfiguration="nix-nspawnery.aotconf" \
+  -jar "${jar_path}" \
+  plan --backend docker-desktop --json >/dev/null 2>&1
+rec_status=$?
+set -e
+if [ "${rec_status}" -ne 2 ]; then
+  printf 'expected exit 2 during Leyden AOT training, got %d\n' "${rec_status}" >&2
+  exit 1
+fi
+
+env -i \
+  HOME="/homeless-shelter" \
+  LANG="C.UTF-8" \
+  LC_ALL="C.UTF-8" \
+  TZ="UTC" \
+  "${pinnedJdk}/bin/java" \
+  "${common_jvm_opts[@]}" \
+  -Xint \
+  -Duser.home="/homeless-shelter" \
+  -Duser.dir="/homeless-shelter" \
+  -Djava.io.tmpdir="/tmp" \
+  -XX:AOTMode=create \
+  -XX:AOTConfiguration="nix-nspawnery.aotconf" \
+  -XX:AOTCache="nix-nspawnery.aot" \
+  -jar "${jar_path}" >/dev/null
+
+aot_cache="${out}/share/java/nix-nspawnery.aot"
+mv "${TMPDIR}/nix-nspawnery.aot" "${aot_cache}"
+chmod u+rw,go+r,go-w "${aot_cache}"
+
+sed \
+  -e "s|@runtimeShell@|${runtimeShell}|g" \
+  -e "s|@pinnedJdk@|${pinnedJdk}|g" \
+  -e "s|@aotCache@|${aot_cache}|g" \
+  -e "s|@jarPath@|${jar_path}|g" \
+  "${wrapperTemplate}" > "${out}/bin/nix-nspawnery"
+chmod u+rwx,go+rx,go-w "${out}/bin/nix-nspawnery"

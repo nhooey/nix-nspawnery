@@ -1,12 +1,14 @@
 ---
-state: approved
+state: implemented
 needs:
   - flake-scaffold-and-dev-partition
 touches:
   - flake.nix
   - dev/flake-module.nix
   - nix/modules/nixos.nix
+  - nix/modules/nixos-orbstack.nix
   - dev/checks/nixos-module.nix
+  - tools/check-nixos-module
 ---
 
 # NixOS nspawn host module
@@ -21,7 +23,7 @@ No `nixosModules.default` or `nixosModules.nspawn-host` module exists to declara
   - **Nix daemon sandbox features:** enables `boot.enableContainers`, configures `nix.settings` (`experimental-features = [ "nix-command" "flakes" "auto-allocate-uids" "cgroups" ]`, `auto-allocate-uids = true`, `use-cgroups = true`, `extra-system-features = [ "uid-range" "devnet" ]`, `extra-sandbox-paths = [ "/dev/net" ]`, `trusted-users`, and `min-free`/`max-free`), and enforces bounded `cores` and `max-jobs` with a Nix assertion forbidding `cores = 0`.
   - **Non-KVM feature stripping:** provides an opt-in non-KVM toggle (for environments such as OrbStack VMs) that strips `"kvm"` from `nix.settings.system-features` using `lib.mkForce` over `lib.remove "kvm"` while preserving `nixos-test`, `benchmark`, `big-parallel`, and `gccarch-*`.
   - **Optional host-bridge and host `systemd-nspawn` support:** when `nix-nspawnery.host.hostBridge.enable = true`, installs `iproute2`, `nftables`, and `e2fsprogs` (`chattr`), emits `CONFIG_BRIDGE_NETFILTER`-safe `iifname "<bridge>" oifname "<bridge>" accept` into `networking.firewall.extraForwardRules` strictly when `config.networking.nftables.enable && config.networking.firewall.filterForward`, and adds an assertion guiding `nftables` enablement when `filterForward` is requested.
-  - **OrbStack pure-eval helper:** guards `/etc/nixos/orbstack-defaults.nix` with `builtins ? currentSystem && builtins.pathExists /etc/nixos/orbstack-defaults.nix`, falls back to `${modulesPath}/virtualisation/lxc-container.nix`, and sets `networking.useHostResolvConf = lib.mkDefault false` and `networking.useDHCP = lib.mkDefault false` so pure evaluation on macOS stays green without tripping `resolved.nix` or LXC DHCP units.
+  - **OrbStack pure-eval helper:** guards `/etc/nixos/orbstack-defaults.nix` with `builtins ? currentSystem && builtins.pathExists /etc/nixos/orbstack-defaults.nix`, falls back to `${modulesPath}/virtualisation/lxc-container.nix`, and sets `networking.useHostResolvConf = lib.mkOverride 900 false` and `networking.useDHCP = lib.mkOverride 900 false` so pure evaluation on macOS stays green without tripping `resolved.nix` or LXC DHCP units while remaining overridable by normal user config.
 - **Closure-safe path handling:** any path-typed option preserves Nix string context (`"${path}"`, never `toString`).
 
 ### Check

@@ -1,0 +1,41 @@
+schema_version: 1
+ledger_id: nix-nspawnery-empirical-baselines
+description: Sanitized Linux and macOS container capability verification ledger.
+entries:
+  - id: obs-sandbox-chaos-smoke
+    subject: Sandboxed 2-container runNixOSTest chaos smoke test on Apple Silicon OrbStack aarch64-linux builder
+    observed_at: "2026-12-28"
+    outcome: confirmed
+    artifact_hashes:
+      tests/nspawn/chaos_smoke.py: sha256:a872d4b3f7e83e387be1d2d2dc2e12d645e03dafc773777d56ce4f680859e640
+      nix/tests/nspawn-chaos-smoke.nix: sha256:e13822cb1c94cbce650caa31df795eea7db3190da752e35063b390e360e1483c
+    witness_ids:
+      - w-exp-sandbox-chaos-smoke
+    details:
+      elapsed_seconds: 6.34
+      kernel: 7.3.7-orbstack
+      dual_stack_bridge_drop: verified
+      netem_delay_loss: verified
+  - id: obs-host-nspawn-chaos
+    subject: Host-level ephemeral systemd-nspawn 3-container chaos and CONFIG_BRIDGE_NETFILTER forwarding baseline
+    observed_at: "2026-12-28"
+    outcome: confirmed
+    artifact_hashes: {}
+    witness_ids:
+      - w-exp-host-nspawn-chaos
+    details:
+      boot_exec_ms: 12
+      netem_rtt_ms_before: 0.17
+      netem_rtt_ms_during: 100.57
+      netem_rtt_ms_after: 0.14
+      bridge_netfilter_forward_rule_required: true
+  - id: obs-host-nspawn-tun
+    subject: Host-level systemd-nspawn /dev/net/tun device delegation
+    observed_at: "2026-12-28"
+    outcome: confirmed
+    artifact_hashes: {}
+    witness_ids:
+      - w-exp-host-nspawn-tun
+    details:
+      device_allow: "/dev/net/tun rwm"
+      capability: CAP_NET_ADMIN

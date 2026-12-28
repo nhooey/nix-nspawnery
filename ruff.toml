@@ -1,0 +1,3 @@
+[lint.per-file-ignores]
+# NixOS runNixOSTest injects machine globals (`alpha`, `beta`, `start_all`) at driver build time.
+"tests/nspawn/*.py" = ["F821"]

@@ -1,10 +1,11 @@
 ---
-state: approved
+state: implemented
 needs:
   - flake-scaffold-and-dev-partition
 touches:
-  - catalog/
+  - citena/
   - schemas/backends.template.yaml
+  - schemas/backends.schema.json
 ---
 
 # Backend catalog and Citena manifests

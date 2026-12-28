@@ -1,0 +1,11 @@
+{
+  imports = [ inputs.nix-nspawnery.nixosModules.default ];
+
+  nix-nspawnery.host = {
+    enable = true;
+    cores = @cores@;
+    maxJobs = @maxJobs@;
+    # Set `stripKvmFeature = true;` inside non-KVM VMs (for example OrbStack).
+    # Set `hostBridge.enable = true;` for host-level `systemd-nspawn` debugging.
+  };
+}

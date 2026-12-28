@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf 'nixos-module pure checks passed (%s)\n' "${evaluated}"
+touch "${out}"

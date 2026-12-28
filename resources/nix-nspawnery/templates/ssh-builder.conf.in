@@ -1,0 +1,8 @@
+Host @name@
+  HostName @hostName@
+  Port @port@
+  User @sshUser@
+  BatchMode yes
+  IdentitiesOnly yes
+  IdentityFile @sshKey@
+  UserKnownHostsFile @knownHostsFile@

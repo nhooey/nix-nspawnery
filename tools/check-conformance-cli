@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export HOME="${TMPDIR}/home"
+export XDG_CONFIG_HOME="${TMPDIR}/xdg-config"
+mkdir -p "${HOME}" "${XDG_CONFIG_HOME}"
+
+# Verify help and version
+"${appBin}" --help | grep -q "config show"
+"${appBin}" --version | grep -q "nix-nspawnery "
+
+# Verify shipped defaults and merged config provenance
+"${appBin}" config show --defaults | grep -q "wake_stopped_vms: false"
+"${appBin}" config show --json | jq -e '.kind == "config-show" and .exit_code == 0 and .config.nix.cores == 4 and .config.nix.linux_system == "auto"' >/dev/null
+
+# Verify observe, resolve, and plan run read-only from an empty directory using bundled catalog
+mkdir -p "${TMPDIR}/empty-cwd"
+(
+  cd "${TMPDIR}/empty-cwd"
+  "${appBin}" observe --json | jq -e '.kind == "observe" and .exit_code == 0 and (.capabilities | length == 4)' >/dev/null
+
+  set +e
+  res_out="$("${appBin}" resolve --json)"
+  res_status=$?
+  set -e
+  if [ "${res_status}" -ne 0 ] && [ "${res_status}" -ne 3 ]; then
+    printf 'expected exit 0 or 3 from resolve, got %d\n' "${res_status}" >&2
+    exit 1
+  fi
+  printf '%s\n' "${res_out}" | jq -e '.kind == "resolve" and (.capabilities | length == 4)' >/dev/null
+)
+
+# Verify rejected backend returns exit 2 with structured error JSON
+set +e
+rej_out="$("${appBin}" plan --backend docker-desktop --json)"
+rej_status=$?
+set -e
+if [ "${rej_status}" -ne 2 ]; then
+  printf 'expected exit 2 for rejected backend, got %d\n' "${rej_status}" >&2
+  exit 1
+fi
+printf '%s\n' "${rej_out}" | jq -e '.ok == false and .errors[0].code == "plan/rejected-backend"' >/dev/null
+
+# Verify `--backend help` is not hijacked by --help and returns exit 2
+set +e
+help_val_out="$("${appBin}" plan --backend help --json)"
+help_val_status=$?
+set -e
+if [ "${help_val_status}" -ne 2 ]; then
+  printf 'expected exit 2 for --backend help, got %d\n' "${help_val_status}" >&2
+  exit 1
+fi
+printf '%s\n' "${help_val_out}" | jq -e '.ok == false and .errors[0].code == "plan/unknown-backend"' >/dev/null
+
+# Verify unexpected positional argument returns exit 2
+set +e
+pos_out="$("${appBin}" plan orbstack-nixos --json)"
+pos_status=$?
+set -e
+if [ "${pos_status}" -ne 2 ]; then
+  printf 'expected exit 2 for unexpected positional arg, got %d\n' "${pos_status}" >&2
+  exit 1
+fi
+printf '%s\n' "${pos_out}" | jq -e '.ok == false and .errors[0].code == "cli/unexpected-args"' >/dev/null
+
+# Verify explicit missing --catalog does not silently fall back to bundled catalog
+set +e
+miss_cat_out="$("${appBin}" resolve --catalog "${TMPDIR}/missing-catalog" --json)"
+miss_cat_status=$?
+set -e
+if [ "${miss_cat_status}" -ne 2 ]; then
+  printf 'expected exit 2 for missing --catalog, got %d\n' "${miss_cat_status}" >&2
+  exit 1
+fi
+printf '%s\n' "${miss_cat_out}" | jq -e '.ok == false and .errors[0].code == "catalog/not-found"' >/dev/null
+
+# Verify unknown command returns exit 2
+set +e
+"${appBin}" unknown-subcommand --json >/dev/null 2>&1
+unk_status=$?
+set -e
+if [ "${unk_status}" -ne 2 ]; then
+  printf 'expected exit 2 for unknown command, got %d\n' "${unk_status}" >&2
+  exit 1
+fi
+
+# Verify zero files were written under XDG_CONFIG_HOME
+if [ -n "$(ls -A "${XDG_CONFIG_HOME}")" ]; then
+  printf 'unexpected writes under XDG_CONFIG_HOME\n' >&2
+  exit 1
+fi
+
+if [ -n "${verifyLeydenAot:-}" ]; then
+  grep -q -- "-XX:AOTMode=on" "${appBin}"
+fi
+
+touch "${out}"

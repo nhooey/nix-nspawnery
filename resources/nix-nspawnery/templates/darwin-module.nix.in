@@ -1,0 +1,17 @@
+{
+  imports = [ inputs.nix-nspawnery.darwinModules.default ];
+
+  nix-nspawnery.remoteBuilder = {
+    enable = true;
+    name = "@name@";
+    preset = "@preset@";
+    hostName = "@hostName@";
+    port = @port@;
+    sshUser = "@sshUser@";
+    sshKey = "@sshKey@";
+    knownHostsFile = "@knownHostsFile@";
+    systems = [ @systemsNix@ ];
+    maxJobs = @maxJobs@;
+    speedFactor = @speedFactor@;
+  };
+}

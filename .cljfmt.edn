@@ -1,0 +1,7 @@
+{:extra-indents {let-ok [[:block 1]]}
+ :indentation? true
+ :insert-missing-whitespace? true
+ :remove-consecutive-blank-lines? true
+ :remove-surrounding-whitespace? true
+ :remove-trailing-whitespace? true
+ :sort-ns-references? true}

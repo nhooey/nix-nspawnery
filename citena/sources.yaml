@@ -1,0 +1,171 @@
+schema_version: 1
+works:
+  nixpkgs:
+    work_id: nixpkgs
+    title: NixOS/nixpkgs
+    url: https://github.com/NixOS/nixpkgs
+    authors:
+      - NixOS Contributors
+  nix-darwin:
+    work_id: nix-darwin
+    title: nix-darwin/nix-darwin
+    url: https://github.com/nix-darwin/nix-darwin
+    authors:
+      - nix-darwin Contributors
+  orbstack-docs:
+    work_id: orbstack-docs
+    title: OrbStack Documentation
+    url: https://docs.orbstack.dev/machines/
+    authors:
+      - Orbital Labs
+  nix-nspawnery-baselines:
+    work_id: nix-nspawnery-baselines
+    title: nix-nspawnery empirical Linux and macOS container baselines
+    url: https://github.com/nhooey/nix-nspawnery
+    authors:
+      - nix-nspawnery Contributors
+profiles:
+  upstream-source:
+    outer_churn: report
+sources:
+  nixpkgs-run-nix:
+    profile: upstream-source
+    snapshot:
+      path: nixpkgs/nixos/lib/testing/run.nix
+      sha256: sha256:fab40133c853b50dbe732aad7cb903f5aa6c1636fa867d85d3907fa14ae7a2e1
+      mode: verbatim
+    witness:
+      witness_id: w-nixpkgs-run-nix
+      work_id: nixpkgs
+      kind: git_file
+      repo: https://github.com/NixOS/nixpkgs.git
+      rev: 08188e72276848880a783b2a36619fe3766f3173
+      path: nixos/lib/testing/run.nix
+      presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/lib/testing/run.nix
+      visibility: public
+      accessed_at: "2026-12-28"
+  nixpkgs-nix-builder:
+    profile: upstream-source
+    snapshot:
+      path: nixpkgs/nixos/modules/profiles/nix-builder.nix
+      sha256: sha256:0143232f29786b486d23326bc5c7aaa42eb7ac5ab1db231374aa17134d96bb93
+      mode: verbatim
+    witness:
+      witness_id: w-nixpkgs-nix-builder-profile
+      work_id: nixpkgs
+      kind: git_file
+      repo: https://github.com/NixOS/nixpkgs.git
+      rev: 08188e72276848880a783b2a36619fe3766f3173
+      path: nixos/modules/profiles/nix-builder.nix
+      presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/modules/profiles/nix-builder.nix
+      visibility: public
+      accessed_at: "2026-12-28"
+  nixpkgs-run-nspawn:
+    profile: upstream-source
+    snapshot:
+      path: nixpkgs/nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
+      sha256: sha256:67e066706b6bb74044e0dffc660de1a96df54714dcf064a512adff475a0d12fd
+      mode: verbatim
+    witness:
+      witness_id: w-nixpkgs-run-nspawn
+      work_id: nixpkgs
+      kind: git_file
+      repo: https://github.com/NixOS/nixpkgs.git
+      rev: 08188e72276848880a783b2a36619fe3766f3173
+      path: nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
+      presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
+      visibility: public
+      accessed_at: "2026-12-28"
+  nix-darwin-linux-builder:
+    profile: upstream-source
+    snapshot:
+      path: nix-darwin/linux-builder-supported-features.md
+      sha256: sha256:6dd32b9d0ded1350bf37e0ca7336058ac779e98155b6050004c72ac3f3a36b84
+      mode: verbatim
+    witness:
+      witness_id: w-nix-darwin-linux-builder
+      work_id: nix-darwin
+      kind: web_doc
+      url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
+      presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
+      visibility: public
+      retrieved_at: "2026-12-28"
+  nix-darwin-default-nix:
+    profile: upstream-source
+    snapshot:
+      path: nix-darwin/distributed-builds.md
+      sha256: sha256:c3ec1a61c58c48ad3f966b6f4bd847994e497661693140e4e167bb03c53ed816
+      mode: verbatim
+    witness:
+      witness_id: w-nix-darwin-default-nix
+      work_id: nix-darwin
+      kind: web_doc
+      url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
+      presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
+      visibility: public
+      retrieved_at: "2026-12-28"
+  orbstack-nested-virt:
+    profile: upstream-source
+    snapshot:
+      path: orbstack/nested-virtualization.md
+      sha256: sha256:81b28d6f3c180c8ecafcca837edb68a0a68ae50c7785abd4a3e2f8b399f6f679
+      mode: verbatim
+    witness:
+      witness_id: w-orbstack-nested-virt
+      work_id: orbstack-docs
+      kind: web_doc
+      url: https://docs.orbstack.dev/machines/
+      presentation_url: https://docs.orbstack.dev/machines/
+      visibility: public
+      retrieved_at: "2026-12-28"
+  exp-sandbox-chaos-smoke:
+    witness:
+      witness_id: w-exp-sandbox-chaos-smoke
+      work_id: nix-nspawnery-baselines
+      kind: experiment
+      experiment_id: nspawn-chaos-smoke-aarch64-orbstack
+      observed_at: "2026-12-28"
+      command:
+        - nix
+        - build
+        - --no-link
+        - .#legacyPackages.aarch64-linux.tests.nspawn-chaos-smoke
+      protocol: pkgs.testers.runNixOSTest containers (alpha, beta) over macOS ssh-ng remote builder
+      artifact_hashes:
+        tests/nspawn/chaos_smoke.py: sha256:a872d4b3f7e83e387be1d2d2dc2e12d645e03dafc773777d56ce4f680859e640
+        nix/tests/nspawn-chaos-smoke.nix: sha256:e13822cb1c94cbce650caa31df995eea7db3190da752e35063b390e360e1483c
+      details:
+        host_arch: aarch64-darwin
+        builder_arch: aarch64-linux
+        builder_kernel: 7.3.7-orbstack
+        elapsed_seconds: 6.34
+        zero_sudo: true
+      visibility: public
+  exp-host-nspawn-chaos:
+    witness:
+      witness_id: w-exp-host-nspawn-chaos
+      work_id: nix-nspawnery-baselines
+      kind: experiment
+      experiment_id: host-nspawn-ephemeral-chaos-baseline
+      observed_at: "2026-12-28"
+      protocol: 3 ephemeral NixOS containers on btrfs /var/tmp with ip link down, nft bridge drop, and tc netem delay 100ms loss 20%
+      details:
+        builder_kernel: 7.3.7-orbstack
+        boot_exec_ms: 12
+        netem_rtt_ms_before: 0.17
+        netem_rtt_ms_during: 100.57
+        netem_rtt_ms_after: 0.14
+        bridge_netfilter_enabled: true
+      visibility: public
+  exp-host-nspawn-tun:
+    witness:
+      witness_id: w-exp-host-nspawn-tun
+      work_id: nix-nspawnery-baselines
+      kind: experiment
+      experiment_id: host-nspawn-dev-net-tun-baseline
+      observed_at: "2026-12-28"
+      protocol: systemd-nspawn with --bind=/dev/net/tun --property=DeviceAllow=/dev/net/tun rwm --capability=CAP_NET_ADMIN
+      details:
+        builder_kernel: 7.3.7-orbstack
+        verified_command: ip tuntap add dev tun0 mode tun
+      visibility: public

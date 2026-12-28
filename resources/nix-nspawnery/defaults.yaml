@@ -1,0 +1,64 @@
+# Complete shipped defaults for nix-nspawnery.
+# Sparse user overrides ($XDG_CONFIG_HOME/nix-nspawnery/config.yaml),
+# NIX_NSPAWNERY_* environment variables, and CLI flags merge maps recursively
+# while replacing vectors whole.
+# Preferred backend ID (`null` prompts with exit 3 when multiple backends apply).
+backend: null
+# Path to the Citena project directory (relative or absolute path).
+catalog_dir: citena
+# Default output format (`tree` or `json`).
+format: tree
+# Nix flake and builder defaults used by `plan` and `verify`.
+nix:
+  # Flake reference providing `legacyPackages.<linux-system>.<smoke_attr>`.
+  flake_ref: "."
+  # Target Linux system (`auto`, `aarch64-linux`, or `x86_64-linux`).
+  linux_system: auto
+  # Opt-in smoke test attribute path under `legacyPackages.<linux-system>`.
+  smoke_attr: tests.nspawn-chaos-smoke
+  # Bounded `nix.settings.cores` value per build job (integer >= 1; never 0).
+  cores: 4
+  # Bounded `nix.settings.max-jobs` concurrent job limit (integer >= 1).
+  max_jobs: 2
+# Default remote-builder template parameters emitted by macOS and remote plans.
+builder:
+  # SSH Host alias and `/etc/ssh/ssh_config.d/100-<name>.conf` identifier.
+  name: orbstack-nspawn
+  # Remote SSH login user (defaults to VM name for OrbStack loopback routing).
+  ssh_user: orbstack-nspawn
+  # Remote SSH hostname or IP address (`127.0.0.1` for OrbStack loopback).
+  host_name: 127.0.0.1
+  # Remote SSH TCP port (1–65535; `32222` for OrbStack loopback, `22` for SSH).
+  port: 32222
+  # Absolute local SSH private key path (`null` emits placeholder; never `~/` or `/nix/store`).
+  ssh_key: null
+  # Absolute local SSH known_hosts path (`null` emits placeholder; never `~/` or `/nix/store`).
+  known_hosts_file: null
+  # Relative Nix build-machine scheduling weight (integer >= 1).
+  speed_factor: 2
+  # Linux target architectures built by this remote builder.
+  systems:
+    - aarch64-linux
+  # System features advertised in `/etc/nix/machines` (omits `kvm` by default).
+  supported_features:
+    - nixos-test
+    - uid-range
+    - devnet
+    - big-parallel
+    - benchmark
+# Bounded read-only host probe settings.
+probe:
+  # Subprocess timeout in seconds for each read-only host probe (integer >= 1).
+  timeout_seconds: 10
+  # Maximum captured stdout/stderr bytes per probe command (integer >= 1).
+  max_output_bytes: 4194304
+  # SSH ConnectTimeout in seconds for `nix store info` builder checks (integer >= 1).
+  ssh_connect_timeout_seconds: 5
+  # Whether probes may connect to stopped OrbStack VMs (must remain false for non-waking observe).
+  wake_stopped_vms: false
+# Bounded smoke-test verification runner settings.
+verify:
+  # Maximum seconds allowed for `nix build` of `nspawn-chaos-smoke` (integer >= 1).
+  timeout_seconds: 300
+  # Maximum captured stdout/stderr bytes from `nix build` (integer >= 1).
+  max_output_bytes: 16777216

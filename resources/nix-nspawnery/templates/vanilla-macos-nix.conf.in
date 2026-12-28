@@ -1,0 +1,2 @@
+builders = @/etc/nix/machines
+builders-use-substitutes = true

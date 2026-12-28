@@ -1,0 +1,16 @@
+{
+  nix.linux-builder = {
+    enable = true;
+    ephemeral = false;
+    supportedFeatures = [
+      "nixos-test"
+      "uid-range"
+      "devnet"
+      "big-parallel"
+      "benchmark"
+    ];
+    config = {
+      nix.settings.use-cgroups = true;
+    };
+  };
+}

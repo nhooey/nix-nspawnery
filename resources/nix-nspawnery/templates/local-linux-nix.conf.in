@@ -1,0 +1,7 @@
+experimental-features = nix-command flakes auto-allocate-uids cgroups
+auto-allocate-uids = true
+use-cgroups = true
+extra-system-features = uid-range devnet
+extra-sandbox-paths = /dev/net
+cores = @cores@
+max-jobs = @maxJobs@

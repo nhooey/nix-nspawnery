@@ -1,10 +1,15 @@
 ---
-state: approved
+state: implemented
 touches:
   - flake.nix
+  - flake.lock
   - dev/flake.nix
+  - dev/flake.lock
   - dev/flake-module.nix
   - nix/toolchain.nix
+  - tools/markdown-sentence-per-line-check.clj
+  - tools/check-sentence-per-line-canary
+  - test/fixtures/markdown/gfm-alert-canary.md
   - .envrc
   - .gitignore
   - .rumdl.toml

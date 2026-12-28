@@ -1,0 +1,89 @@
+schema_version: 1
+verification_status: verified
+citations:
+  - source_id: nixpkgs-run-nix
+    mode: cite
+    path: nixos/lib/testing/run.nix
+    span:
+      exact: Containers use systemd-nspawn, which requires pid 0 inside of the sandbox.
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:fab40133c853b50dbe732aad7cb903f5aa6c1636fa867d85d3907fa14ae7a2e1
+      quote_sha256: sha256:2639f27a9d27102512907dffe347b3c385ba6aceac6262a117aa6b7e8b2ce77b
+  - source_id: nixpkgs-nix-builder
+    mode: cite
+    path: nixos/modules/profiles/nix-builder.nix
+    span:
+      exact: 'extra-sandbox-paths = [ "/dev/net" ];'
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:0143232f29786b486d23326bc5c7aaa42eb7ac5ab1db231374aa17134d96bb93
+      quote_sha256: sha256:8de763410378aed317ba10aec4f37fcf91486f8b468f5c922b4e4919b888180a
+  - source_id: nixpkgs-run-nspawn
+    mode: cite
+    path: nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
+    span:
+      exact: Try adding /dev/net to extra-sandbox-paths.
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:67e066706b6bb74044e0dffc660de1a96df54714dcf064a512adff475a0d12fd
+      quote_sha256: sha256:1056a3344411f1654811b5d84f192a07732cea8048f0803094add965124eb037
+  - source_id: nixpkgs-run-nspawn
+    mode: cite
+    path: nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
+    span:
+      exact: 'if len(host_intf_name) > 15:'
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:67e066706b6bb74044e0dffc660de1a96df54714dcf064a512adff475a0d12fd
+      quote_sha256: sha256:e629834127cbd41ca1517f6545b38ed284653440440f1ae40fe36b22cc70c2be
+  - source_id: nix-darwin-linux-builder
+    mode: cite
+    path: linux-builder-supported-features.md
+    container:
+      kind: fenced_code
+      lang: nix
+      heading_path:
+        - nix-darwin-modules-nix-linux-builder-nix-supportedfeatures-default
+      index: 0
+    span:
+      exact: '[ "kvm" "benchmark" "big-parallel" ]'
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:6dd32b9d0ded1350bf37e0ca7336058ac779e98155b6050004c72ac3f3a36b84
+      container_exact_sha256: sha256:2ce3db9c2336739c5fdce0ed1d72ab854950e2606dae073781fcc2a7979fd3f3
+      container_norm_sha256: sha256:2ce3db9c2336739c5fdce0ed1d72ab854950e2606dae073781fcc2a7979fd3f3
+      quote_sha256: sha256:1fa1dedb6af04ff51bb509cc64f079852ec0a457735cfaf90edeea514c7c114f
+  - source_id: nix-darwin-default-nix
+    mode: cite
+    path: distributed-builds.md
+    container:
+      kind: fenced_code
+      lang: nix
+      heading_path:
+        - nix-darwin-modules-nix-default-nix-distributedbuilds-guard
+      index: 0
+    span:
+      exact: (mkIf (!cfg.distributedBuilds) { builders = null; })
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:c3ec1a61c58c48ad3f966b6f4bd847994e497661693140e4e167bb03c53ed816
+      container_exact_sha256: sha256:8653ca22819b1b088fe475387803bfed8ccee4132c231d36cc2bf8f763de1f9c
+      container_norm_sha256: sha256:8653ca22819b1b088fe475387803bfed8ccee4132c231d36cc2bf8f763de1f9c
+      quote_sha256: sha256:a11b25c1ca3e82e981470a5413f685be8cda753a727116c75285ab94eb106a45
+  - source_id: orbstack-nested-virt
+    mode: cite
+    path: nested-virtualization.md
+    container:
+      kind: blockquote
+      heading_path:
+        - orbstack-linux-machines-nested-virtualization
+      index: 0
+    span:
+      exact: It's not currently possible to support nested KVM virtualization on Apple Silicon.
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:81b28d6f3c180c8ecafcca837edb68a0a68ae50c7785abd4a3e2f8b399f6f679
+      container_exact_sha256: sha256:20812b462ffd28d8df5b87527a86d653c0cd0f8f287f6c5630f1db3e70a94dfd
+      container_norm_sha256: sha256:20812b462ffd28d8df5b87527a86d653c0cd0f8f287f6c5630f1db3e70a94dfd
+      quote_sha256: sha256:55004258b212b9046102878473745d3e88aa776d53ceb9d69d5178c137531771

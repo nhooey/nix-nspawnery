@@ -1,0 +1,5 @@
+{:output {:progress false}
+ :hooks {:analyze-call {citena.result/let-ok hooks.citena.result/let-ok}}
+ :linters {:unresolved-symbol {:level :error}
+           :unused-binding {:level :warning}
+           :unused-namespace {:level :warning}}}
