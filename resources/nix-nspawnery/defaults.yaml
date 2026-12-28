@@ -11,7 +11,7 @@ format: tree
 # Nix flake and builder defaults used by `plan` and `verify`.
 nix:
   # Flake reference providing `legacyPackages.<linux-system>.<smoke_attr>`.
-  flake_ref: "."
+  flake_ref: "github:nhooey/nix-nspawnery"
   # Target Linux system (`auto`, `aarch64-linux`, or `x86_64-linux`).
   linux_system: auto
   # Opt-in smoke test attribute path under `legacyPackages.<linux-system>`.

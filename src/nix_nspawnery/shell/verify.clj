@@ -37,7 +37,8 @@
                    :message (str "Host prerequisites not satisfied before smoke test: "
                                  (string/join "; " (map :summary failing-prereqs)))})
        (let [target (str flake_ref "#" attr)
-             argv ["nix" "build" "--no-link"
+             argv ["nix" "--extra-experimental-features" "nix-command flakes"
+                   "build" "--no-link"
                    "--cores" (str cores)
                    "--max-jobs" (str max_jobs)
                    target]

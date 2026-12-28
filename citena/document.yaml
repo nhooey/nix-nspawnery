@@ -66,12 +66,29 @@ nodes:
               Paste this prompt into your agent session:
 
               ```text
-              Ensure this system is ready for sandboxed `systemd-nspawn` NixOS container tests using `github:nhooey/nix-nspawnery`:
-              1. First check whether `nix` is installed (`command -v nix`). If Nix is missing, ask me how I want to install it (for example Determinate Nix or the upstream Nix installer) before installing anything.
-              2. Run `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- resolve --json` (passing `--extra-experimental-features` so it works even on a fresh Nix install before flakes are enabled).
-              3. If status is `ready` or `ready-to-verify`, run `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- verify` to confirm container tests pass end to end.
-              4. If it exits `3` (`needs-preference`), summarize the `included_backends` options and caveats for me and ask which backend I want before making any changes.
-              5. Once a backend is selected (or auto-selected on Linux), review the declarative config changes from `plan` with me, apply them to my system configuration, and finish with `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- verify`.
+              Ensure this system is ready for sandboxed `systemd-nspawn` NixOS
+              container tests using `github:nhooey/nix-nspawnery`:
+
+              1. Check whether `nix` is installed (`command -v nix`). If Nix is
+                 missing, ask me how I want to install it (for example Determinate
+                 Nix or the upstream Nix installer) before installing anything.
+
+              2. Run:
+                 nix --extra-experimental-features 'nix-command flakes' \
+                   run github:nhooey/nix-nspawnery -- resolve --json
+
+              3. If status is `ready` or `ready-to-verify`, run:
+                 nix --extra-experimental-features 'nix-command flakes' \
+                   run github:nhooey/nix-nspawnery -- verify
+
+              4. If `resolve` exits `3` (`needs-preference`), summarize the
+                 `included_backends` options and caveats for me and ask which
+                 backend I want before making any changes.
+
+              5. Once a backend is selected (or auto-selected on Linux), review
+                 the declarative config changes from `plan` with me, apply them
+                 to my system configuration, and finish by running `verify`
+                 above to confirm container tests pass end to end.
               ```
 
               Passing `--extra-experimental-features 'nix-command flakes'` ensures the bootstrap check works on stock Nix installations before `/etc/nix/nix.conf` is configured.
