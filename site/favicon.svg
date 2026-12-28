@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="arm0" x1="260" y1="36" x2="454" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="arm1" x1="436" y1="372" x2="76" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <linearGradient id="arm2" x1="58" y1="368" x2="252" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="cubeTop" x1="160" y1="144" x2="352" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="cubeLeft" x1="158" y1="200" x2="256" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#3730a3" />
+    </linearGradient>
+    <linearGradient id="cubeRight" x1="256" y1="200" x2="354" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+  </defs>
+
+  <polygon points="279.7,41.7 453.5,142.0 453.5,342.6 392.8,316.0 392.8,177.0 272.4,107.5" fill="url(#arm0)" stroke="url(#arm0)" stroke-width="10" stroke-linejoin="round" />
+  <polygon points="429.8,383.7 256.0,484.0 82.2,383.7 135.6,344.5 256.0,414.0 376.4,344.5" fill="url(#arm1)" stroke="url(#arm1)" stroke-width="10" stroke-linejoin="round" />
+  <polygon points="58.5,342.6 58.5,142.0 232.3,41.7 239.6,107.5 119.2,177.0 119.2,316.0" fill="url(#arm2)" stroke="url(#arm2)" stroke-width="10" stroke-linejoin="round" />
+
+  <polygon points="256.0,256.0 159.0,200.0 256.0,144.0 353.0,200.0" fill="url(#cubeTop)" />
+  <polygon points="256.0,256.0 256.0,368.0 159.0,312.0 159.0,200.0" fill="url(#cubeLeft)" />
+  <polygon points="256.0,256.0 353.0,200.0 353.0,312.0 256.0,368.0" fill="url(#cubeRight)" />
+  <path d="M 159.0,200.0 L 256.0,256.0 L 353.0,200.0 M 256.0,256.0 L 256.0,368.0" stroke="#ffffff" stroke-opacity="0.5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

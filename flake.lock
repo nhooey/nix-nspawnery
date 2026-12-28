@@ -71,6 +71,22 @@
         "type": "github"
       }
     },
+    "hextra": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798471849,
+        "narHash": "sha256-T/j3BO6FhFir1RZBcQrDEBR/NURFNjfm+q2bkicXSFE=",
+        "owner": "imfing",
+        "repo": "hextra",
+        "rev": "ddfa06175a6085178c0d85360d766ff6fb4a0a05",
+        "type": "github"
+      },
+      "original": {
+        "owner": "imfing",
+        "repo": "hextra",
+        "type": "github"
+      }
+    },
     "nix-fetcher-data": {
       "inputs": {
         "nixpkgs": [
@@ -113,6 +129,7 @@
         "citena": "citena",
         "clj-nix": "clj-nix",
         "flake-parts": "flake-parts",
+        "hextra": "hextra",
         "nixpkgs": "nixpkgs",
         "systems": "systems"
       }

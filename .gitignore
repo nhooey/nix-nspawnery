@@ -1,5 +1,7 @@
 /result
 /result-*
+/_site/
+/_themes/
 /nix-jdk
 /.cpcache/
 /.clj-kondo/.cache/

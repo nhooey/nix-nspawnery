@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b101b" />
+      <stop offset="55%" stop-color="#111a2e" />
+      <stop offset="100%" stop-color="#0d1b24" />
+    </linearGradient>
+    <radialGradient id="glowA" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(200 80) scale(520 340)">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1040 540) scale(480 320)">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="arm0" x1="260" y1="36" x2="454" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="arm1" x1="436" y1="372" x2="76" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <linearGradient id="arm2" x1="58" y1="368" x2="252" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="cubeTop" x1="160" y1="144" x2="352" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="cubeLeft" x1="158" y1="200" x2="256" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#3730a3" />
+    </linearGradient>
+    <linearGradient id="cubeRight" x1="256" y1="200" x2="354" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#canvas)" />
+  <rect width="1200" height="630" fill="url(#glowA)" />
+  <rect width="1200" height="630" fill="url(#glowB)" />
+  <rect x="36" y="36" width="1128" height="558" rx="22" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Logo emblem -->
+  <g transform="translate(84, 82) scale(0.185)">
+    <polygon points="279.7,41.7 453.5,142.0 453.5,342.6 392.8,316.0 392.8,177.0 272.4,107.5" fill="url(#arm0)" stroke="url(#arm0)" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="429.8,383.7 256.0,484.0 82.2,383.7 135.6,344.5 256.0,414.0 376.4,344.5" fill="url(#arm1)" stroke="url(#arm1)" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="58.5,342.6 58.5,142.0 232.3,41.7 239.6,107.5 119.2,177.0 119.2,316.0" fill="url(#arm2)" stroke="url(#arm2)" stroke-width="10" stroke-linejoin="round" />
+    <polygon points="256.0,256.0 159.0,200.0 256.0,144.0 353.0,200.0" fill="url(#cubeTop)" />
+    <polygon points="256.0,256.0 256.0,368.0 159.0,312.0 159.0,200.0" fill="url(#cubeLeft)" />
+    <polygon points="256.0,256.0 353.0,200.0 353.0,312.0 256.0,368.0" fill="url(#cubeRight)" />
+    <path d="M 159.0,200.0 L 256.0,256.0 L 353.0,200.0 M 256.0,256.0 L 256.0,368.0" stroke="#ffffff" stroke-opacity="0.5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Repo label -->
+  <text x="198" y="142" fill="#94a3b8" font-family="Menlo, SF Mono, ui-monospace, monospace" font-size="28" font-weight="600">
+    nhooey / nix-nspawnery
+  </text>
+
+  <!-- Main headline -->
+  <text x="88" y="268" fill="#f8fafc" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="60" font-weight="700">
+    Fast systemd-nspawn NixOS
+  </text>
+  <text x="88" y="340" fill="#f8fafc" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="60" font-weight="700">
+    container tests in ~5 seconds
+  </text>
+
+  <!-- Subtitle -->
+  <text x="88" y="408" fill="#94a3b8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="27" font-weight="400">
+    Declarative host readiness and Nix modules — zero KVM, zero sudo.
+  </text>
+
+  <!-- 3 Stat pills -->
+  <g transform="translate(88, 468)">
+    <rect width="332" height="68" rx="14" fill="#151e30" stroke="#2dd4bf" stroke-opacity="0.45" stroke-width="1.5" />
+    <text x="24" y="42" fill="#2dd4bf" font-family="Menlo, SF Mono, ui-monospace, monospace" font-size="23" font-weight="700">~5-6s</text>
+    <text x="118" y="42" fill="#e2e8f0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="500">multi-node NixOS</text>
+  </g>
+
+  <g transform="translate(444, 468)">
+    <rect width="326" height="68" rx="14" fill="#151e30" stroke="#748ffc" stroke-opacity="0.45" stroke-width="1.5" />
+    <text x="24" y="42" fill="#748ffc" font-family="Menlo, SF Mono, ui-monospace, monospace" font-size="23" font-weight="700">0 KVM</text>
+    <text x="118" y="42" fill="#e2e8f0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="500">zero sudo · safe</text>
+  </g>
+
+  <g transform="translate(794, 468)">
+    <rect width="318" height="68" rx="14" fill="#151e30" stroke="#334155" stroke-width="1.5" />
+    <text x="159" y="42" text-anchor="middle" fill="#e2e8f0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="600">macOS · Linux · WSL2</text>
+  </g>
+</svg>

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_dir="."
+config_file="site/hugo.yaml"
+themes_dir="_themes"
+out_dir="_site"
+base_url="https://nhooey.github.io/nix-nspawnery/"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --source)
+      source_dir="$2"
+      shift 2
+      ;;
+    --config)
+      config_file="$2"
+      shift 2
+      ;;
+    --themes-dir)
+      themes_dir="$2"
+      shift 2
+      ;;
+    --out)
+      out_dir="$2"
+      shift 2
+      ;;
+    --base-url)
+      base_url="$2"
+      shift 2
+      ;;
+    *)
+      printf 'Unknown argument: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+base_url="${base_url%/}/"
+
+stage_dir="$(mktemp -d)"
+trap 'rm -rf "${stage_dir}"' EXIT
+
+mkdir -p "${stage_dir}/content" "${stage_dir}/static"
+
+# Strip only the leading `# ...` H1 line so Hextra renders its single page H1
+# while keeping `og:title` and `<title>` populated from `site/hugo.yaml`.
+sed '1{/^# /d;}' "${source_dir}/README.md" > "${stage_dir}/content/_index.md"
+cp "${source_dir}/site/favicon.svg" "${stage_dir}/static/favicon.svg"
+cp "${source_dir}/site/og-card.png" "${stage_dir}/static/og-card.png"
+
+hugo \
+  --source "${stage_dir}" \
+  --config "${config_file}" \
+  --themesDir "${themes_dir}" \
+  --baseURL "${base_url}" \
+  --destination "${out_dir}" \
+  --noBuildLock \
+  --minify
+
+: > "${out_dir}/.nojekyll"

@@ -137,6 +137,11 @@
           orbstackNixosModule = self.nixosModules.orbstack-nspawn-host;
         };
 
+        pages = pkgs.runCommand "nix-nspawnery-pages-check" {
+          pagesPkg = self.packages.${system}.pages;
+          nativeBuildInputs = [ pkgs.gnugrep ];
+        } (builtins.readFile ../tools/check-pages);
+
         python-bootstrap-tests = pkgs.runCommand "nix-nspawnery-python-bootstrap-tests" {
           src = pythonSrc;
           nativeBuildInputs = [ pkgs.python3 ];
