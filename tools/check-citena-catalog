@@ -30,6 +30,7 @@ check-jsonschema --check-metaschema schemas/backends.schema.json
 
 # 2. Validate every citena manifest against Citena and bundled schemas
 check-jsonschema --schemafile schemas/backends.schema.json citena/backends.yaml
+check-jsonschema --schemafile "${citenaSchemas}/config.schema.json" citena/citena.yaml
 check-jsonschema --schemafile "${citenaSchemas}/sources.schema.json" citena/sources.yaml
 check-jsonschema --schemafile "${citenaSchemas}/citations.schema.json" citena/citations.yaml
 check-jsonschema --schemafile "${citenaSchemas}/ledger.schema.json" citena/ledger.yaml
