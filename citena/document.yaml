@@ -11,14 +11,71 @@ nodes:
       - id: overview
         kind: prose
         body: |
-          Run fast, sandboxed `systemd-nspawn` NixOS multi-container integration tests (`pkgs.testers.runNixOSTest` with `containers.<name>`) on Linux and macOS without QEMU/KVM overhead or hand-tuned `/etc/nix` configs.
+          Make any Linux or macOS machine ready for fast, sandboxed `systemd-nspawn` NixOS multi-container integration tests (`pkgs.testers.runNixOSTest` with `containers.<name>`), without QEMU/KVM overhead or hand-tuned `/etc/nix` configs.
+      - id: why-nix-nspawnery
+        kind: section
+        level: 2
+        title: Why `nix-nspawnery`?
+        children:
+          - id: why-nix-nspawnery-body
+            kind: prose
+            body: |
+              Standard NixOS integration tests boot full QEMU virtual machines (`nodes.<name>`), which are slow to iterate on and require `/dev/kvm` — unavailable in many Apple Silicon macOS VMs and cloud runners.
+              `nixpkgs` supports `systemd-nspawn` containers (`containers.<name>`) directly inside the Nix build sandbox instead, running multi-node NixOS systems with real `systemd` and fault-injected virtual networks in ~5 seconds with zero KVM.
 
-          Setting up container-based NixOS tests requires matching kernel features, Nix daemon sandbox settings (`auto-allocate-uids`, `use-cgroups`, `uid-range`, `devnet`, `/dev/net`), and on macOS a non-interactive Linux remote builder.
-          `nix-nspawnery` gives you:
+              The catch is host readiness across Linux and macOS:
 
-          - **A read-only CLI reconciler (`nix-nspawnery`):** inspects your host, checks all prerequisites without mutating system files or waking stopped VMs, prints exact declarative configuration changes for your chosen backend, and verifies readiness with a ~5-second container smoke test.
-          - **Reusable Nix modules (`nixosModules.default`, `nixosModules.orbstack-nspawn-host`, `darwinModules.default`):** declaratively configure a NixOS host, an OrbStack NixOS VM, or a `nix-darwin` remote builder with built-in guardrails against common footguns (like leaking SSH private keys into `/nix/store` or passing `cores = 0`).
-          - **An opt-in container chaos smoke test:** proves multi-container networking, `nftables` isolation, and `tc netem` fault injection work end to end without breaking `nix flake check` on stock Linux machines.
+              - **Kernel prerequisites:** `systemd-nspawn`, cgroups v2 controllers, `nf_tables`, and `sch_netem` must be active on the Linux builder.
+              - **Nix daemon sandbox flags:** `auto-allocate-uids`, `use-cgroups`, `uid-range`, `devnet`, and `/dev/net` must all be configured together.
+              - **macOS remote builder wiring:** macOS hosts need a passwordless `ssh-ng` Linux builder with matching `supportedFeatures` and root-readable SSH keys outside `/nix/store`.
+
+              `nix-nspawnery` turns that fragile setup into three composable pieces:
+
+              - **A read-only CLI reconciler (`nix-nspawnery`):** inspects your host without mutating files or waking stopped VMs, surfaces backend trade-offs when multiple options apply, emits exact declarative configuration changes, and proves readiness with a ~5-second container smoke test.
+              - **Reusable Nix modules (`nixosModules.default`, `nixosModules.orbstack-nspawn-host`, `darwinModules.default`):** configure a NixOS host, an OrbStack NixOS VM, or a `nix-darwin` remote builder with built-in safety assertions (rejecting `/nix/store` or `~/` SSH key paths and forbidding `cores = 0`).
+              - **An opt-in container chaos smoke test:** proves multi-container networking, dual-stack `nftables` isolation, and `tc netem` fault injection work end to end without breaking `nix flake check` on stock Linux hosts.
+      - id: macos-comparison
+        kind: section
+        level: 2
+        title: Comparing viable macOS backends
+        children:
+          - id: macos-comparison-body
+            kind: prose
+            body: |
+              OrbStack `v2.3.0` added declarative NixOS machine creation by passing a NixOS configuration directly to `orbctl create` (announced in [orbstack/orbstack#1211 "Allow passing `orbctl create` a NixOS configuration"](https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053)), making a `systemd-nspawn`-ready Apple Silicon NixOS builder fast to provision and reproduce.
+
+              | Backend | Smoke-test performance & footprint | Provisioning & maintenance | Runtime & license | Primary trade-off |
+              | --- | --- | --- | --- | --- |
+              | [`orbstack-nixos`](#macos-backends) (OrbStack NixOS VM) | ~5.0s–6.3s sandboxed smoke test; 12ms host `nspawn` boot; low idle RAM/disk | Declarative `orbctl create --config` (OrbStack `v2.3.0+`) + `nixosModules.orbstack-nspawn-host` | Apple Virtualization; commercial app (free personal tier) | No `/dev/kvm` on Apple Silicon; probe must check `orbctl` before SSH to avoid waking stopped VMs |
+              | [`nix-darwin-linux-builder`](#macos-backends) (`nix-darwin` built-in) | Slower cold boot and higher RAM/disk footprint than OrbStack | Declarative inside `darwin-configuration.nix` via `nix.linux-builder` | QEMU VM; open-source | Upstream defaults omit `nixos-test`/`uid-range`/`devnet` and guest `use-cgroups = true` |
+              | [`remote-linux-builder`](#macos-backends) (LAN/Tailscale Linux host) | ~5s build + network RTT for closure uploads | Declarative `nixosModules.default` on the remote host + `ssh-ng` client config | External Linux machine; open-source | Requires a separate always-on Linux machine and `builders-use-substitutes = true` |
+              | [`lima-nixos`](#macos-backends) (Lima NixOS VM) | Comparable `vz` I/O; varies by guest kernel | Manual NixOS guest image + `/etc/nix/machines` SSH wiring | Apple Virtualization (`vz`); open-source | Manual provisioning; guest `sch_netem` and VirtioFS locking vary by image |
+              | [`utm-nixos`](#macos-backends) (UTM NixOS VM) | Heavier GUI lifecycle than headless builders | Manual NixOS VM install + `/etc/nix/machines` SSH wiring | `vz` or QEMU GUI; open-source | Highest manual setup and lifecycle overhead |
+
+              Shared by all: every viable macOS backend runs sandboxed `containers.<name>` tests over non-interactive `ssh-ng` without needing `/dev/kvm` on the macOS host.
+              OCI-only runtimes (`docker-desktop` and `podman-machine`) are excluded because they do not expose a `systemd-nspawn`-capable `nix-daemon`.
+      - id: agent-prompt
+        kind: section
+        level: 2
+        title: Using with a coding agent
+        children:
+          - id: agent-prompt-body
+            kind: prose
+            body: |
+              Because `nix-nspawnery` is read-only by default, emits canonical `--json`, and uses deterministic exit codes (`0`–`3`), you can hand setup and verification directly to a coding agent.
+              Paste this prompt into your agent session:
+
+              ```text
+              Ensure this system is ready for sandboxed `systemd-nspawn` NixOS container tests using `github:nhooey/nix-nspawnery`:
+              1. First check whether `nix` is installed (`command -v nix`). If Nix is missing, ask me how I want to install it (for example Determinate Nix or the upstream Nix installer) before installing anything.
+              2. Run `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- resolve --json` (passing `--extra-experimental-features` so it works even on a fresh Nix install before flakes are enabled).
+              3. If status is `ready` or `ready-to-verify`, run `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- verify` to confirm container tests pass end to end.
+              4. If it exits `3` (`needs-preference`), summarize the `included_backends` options and caveats for me and ask which backend I want before making any changes.
+              5. Once a backend is selected (or auto-selected on Linux), review the declarative config changes from `plan` with me, apply them to my system configuration, and finish with `nix --extra-experimental-features 'nix-command flakes' run github:nhooey/nix-nspawnery -- verify`.
+              ```
+
+              Passing `--extra-experimental-features 'nix-command flakes'` ensures the bootstrap check works on stock Nix installations before `/etc/nix/nix.conf` is configured.
+              The agent never has to guess `/etc/nix` flags, never wakes stopped OrbStack VMs while probing, and has a single ~5-second `verify` command to prove the machine actually works.
       - id: quick-start
         kind: section
         level: 2

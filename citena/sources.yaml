@@ -118,6 +118,20 @@ sources:
       presentation_url: https://docs.orbstack.dev/machines/
       visibility: public
       retrieved_at: "2026-12-28"
+  orbstack-nixos-config:
+    profile: upstream-source
+    snapshot:
+      path: orbstack/issue-1211-v2-3-0.md
+      sha256: sha256:a15938162d35a5ce74628f2ea1757a02efaea0799d548e1425e3834edddd2860
+      mode: verbatim
+    witness:
+      witness_id: w-orbstack-nixos-config
+      work_id: orbstack-docs
+      kind: web_doc
+      url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
+      presentation_url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
+      visibility: public
+      retrieved_at: "2026-12-28"
   exp-sandbox-chaos-smoke:
     witness:
       witness_id: w-exp-sandbox-chaos-smoke
