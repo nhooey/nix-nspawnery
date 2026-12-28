@@ -1,0 +1,1410 @@
+#!/usr/bin/env python3
+"""Declarative, zero-dependency macOS NixOS VM bootstrap reconciler (`bootstrap`).
+
+Pure functional core over immutable data wrapped in a thin stdlib I/O shell.
+Runs on stock macOS Python 3.9+ with zero third-party packages and without
+requiring Nix to be installed on macOS.
+
+Commands:
+  status    Read-only probe of Homebrew, OrbStack, Lima (`vz`), VMs, and saved prefs.
+  plan      Read-only desired-state diff; prints planned actions without mutating.
+  apply     Execute planned Homebrew install/upgrade, save preference, create VM.
+  verify    Run `nix-nspawnery verify` inside the designated NixOS VM.
+
+Supported macOS VM providers (`--provider`):
+  orbstack  OrbStack (commercial app, free personal tier; fastest macOS VM;
+            supports declarative `orbctl create nixos --config` in >= 2.3.0).
+  lima-vz   Lima on Apple Virtualization.framework (`vz`; 100% open-source
+            via `brew install lima` and `limactl start --vm-type=vz`).
+
+Exit codes:
+  0  status/plan rendered, host ready, or apply/verify succeeded
+  1  apply or verification command failed
+  2  usage, validation, non-macOS host, or missing Homebrew error
+  3  needs-provider-choice or needs-vm-choice
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Union
+
+# OrbStack v2.3.0 introduced `orbctl create nixos <name> --config <file>`
+# (see orbstack/orbstack#1211), enabling declarative NixOS VM creation on
+# first boot without manual SSH setup.
+MIN_ORBSTACK_VERSION: tuple[int, int, int] = (2, 3, 0)
+SUPPORTED_PROVIDERS: tuple[str, ...] = ("orbstack", "lima-vz")
+DEFAULT_VM_NAMES: Mapping[str, str] = {
+    "orbstack": "orbstack-nspawn",
+    "lima-vz": "lima-nspawn",
+}
+DEFAULT_LIMA_TEMPLATE = "template:nixos"
+DEFAULT_FLAKE_REF = "github:nhooey/nix-nspawnery"
+# Restrict VM names to lowercase DNS-style labels so shell/SSH names stay safe.
+VM_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+SEMVER_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
+
+PROVIDER_CATALOG: tuple[tuple[str, str, str], ...] = (
+    (
+        "orbstack",
+        "OrbStack NixOS VM",
+        "Fastest macOS VM (~5s container smoke test); free personal tier; declarative `orbctl create --config` (>= 2.3.0).",
+    ),
+    (
+        "lima-vz",
+        "Lima on Apple Virtualization.framework (vz)",
+        "100% open-source VM on Apple's native `vz` hypervisor via Homebrew `lima` (`limactl start --vm-type=vz`).",
+    ),
+)
+
+
+# ---------------------------------------------------------------------------
+# Pure immutable domain types
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class VmInfo:
+    name: str
+    distro: str
+    arch: str
+    state: str
+
+
+@dataclass(frozen=True)
+class Preferences:
+    provider: str | None = None
+    vm_name: str | None = None
+    arch: str | None = None
+
+
+@dataclass(frozen=True)
+class HostSnapshot:
+    os_name: str
+    host_arch: str
+    brew_available: bool
+    # OrbStack state
+    orbstack_cask_installed: bool
+    orbstack_version: str | None
+    orbstack_outdated: bool
+    orbctl_available: bool
+    orbstack_running: bool
+    orbstack_vms: tuple[VmInfo, ...]
+    # Lima (Apple Virtualization.framework `vz`) state
+    lima_formula_installed: bool
+    lima_version: str | None
+    lima_outdated: bool
+    limactl_available: bool
+    lima_vms: tuple[VmInfo, ...]
+    # Saved user preference
+    saved_prefs: Preferences
+
+
+@dataclass(frozen=True)
+class Request:
+    mode: str  # "plan" | "apply"
+    provider_override: str | None  # "orbstack" | "lima-vz" | None
+    vm_override: str | None
+    arch_override: str  # "auto" | "arm64" | "amd64"
+    config_path: str
+    lima_template: str
+    prefs_path: str
+    skip_brew_upgrade: bool
+    verify: bool
+    non_interactive: bool
+    as_json: bool
+    flake_ref: str
+
+
+@dataclass(frozen=True)
+class PlanAction:
+    kind: str
+    summary: str
+    command: tuple[str, ...] = ()
+    path: str | None = None
+
+
+@dataclass(frozen=True)
+class PlanOutcome:
+    status: str  # "ready" | "plan"
+    exit_code: int
+    provider: str
+    vm_name: str
+    vm_exists: bool
+    target_arch: str
+    save_preference: bool
+    actions: tuple[PlanAction, ...]
+    notes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class NeedsProviderChoice:
+    exit_code: int
+    options: tuple[tuple[str, str, str], ...]
+    message: str
+
+
+@dataclass(frozen=True)
+class NeedsVmChoice:
+    exit_code: int
+    provider: str
+    candidates: tuple[VmInfo, ...]
+    default_new_name: str
+    message: str
+
+
+@dataclass(frozen=True)
+class ErrorOutcome:
+    exit_code: int
+    code: str
+    message: str
+
+
+Outcome = Union[PlanOutcome, NeedsProviderChoice, NeedsVmChoice, ErrorOutcome]  # noqa: UP007
+
+
+# ---------------------------------------------------------------------------
+# Pure functional core (zero I/O, zero mutation, zero reassignment)
+# ---------------------------------------------------------------------------
+
+
+def parse_semver(raw: str | None) -> tuple[int, int, int] | None:
+    """Extracts `(major, minor, patch)` from a version string, or `None`."""
+    if not raw:
+        return None
+    match = SEMVER_RE.search(raw.strip())
+    if match is None:
+        return None
+    return (
+        int(match.group(1)),
+        int(match.group(2)),
+        int(match.group(3) or "0"),
+    )
+
+
+def version_meets_minimum(
+    raw: str | None,
+    minimum: tuple[int, int, int] = MIN_ORBSTACK_VERSION,
+) -> bool:
+    """Returns True when `raw` parses to a version >= `minimum`."""
+    parsed = parse_semver(raw)
+    return parsed is not None and parsed >= minimum
+
+
+def validate_vm_name(name: str) -> str | None:
+    """Returns an error message if `name` is not a valid VM name."""
+    if not VM_NAME_RE.match(name):
+        return f"Invalid VM name {name!r}: must match ^[a-z0-9][a-z0-9-]{{0,62}}$"
+    return None
+
+
+def resolve_target_arch(arch_override: str, host_arch: str) -> str:
+    """Maps `auto` or explicit arch flag to `arm64` or `amd64`."""
+    if arch_override in ("arm64", "amd64"):
+        return arch_override
+    normalized = host_arch.lower()
+    return "arm64" if normalized in ("arm64", "aarch64") else "amd64"
+
+
+def parse_orbctl_list_json(raw_json: str) -> tuple[VmInfo, ...]:
+    """Purely parses `orbctl list --format json` output into immutable `VmInfo`s."""
+    try:
+        parsed = json.loads(raw_json)
+    except json.JSONDecodeError:
+        return ()
+    if not isinstance(parsed, list):
+        return ()
+
+    def to_vm(item: Any) -> VmInfo | None:
+        if not isinstance(item, Mapping):
+            return None
+        name = str(item.get("name") or "").strip()
+        if not name:
+            return None
+        image = item.get("image")
+        distro = (
+            str(image.get("distro") or "")
+            if isinstance(image, Mapping)
+            else str(item.get("distro") or "")
+        ).lower()
+        arch = (
+            str(image.get("arch") or "")
+            if isinstance(image, Mapping)
+            else str(item.get("arch") or "")
+        ).lower()
+        state = str(item.get("state") or "unknown").lower()
+        return VmInfo(name=name, distro=distro, arch=arch, state=state)
+
+    return tuple(vm for vm in (to_vm(entry) for entry in parsed) if vm is not None)
+
+
+def parse_limactl_list_jsonl(raw_jsonl: str) -> tuple[VmInfo, ...]:
+    """Purely parses `limactl list --json` (JSON lines) into immutable `VmInfo`s."""
+
+    def parse_line(line: str) -> VmInfo | None:
+        stripped = line.strip()
+        if not stripped:
+            return None
+        try:
+            item = json.loads(stripped)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(item, Mapping):
+            return None
+        name = str(item.get("name") or "").strip()
+        if not name:
+            return None
+        raw_arch = str(item.get("arch") or "").lower()
+        arch = "arm64" if raw_arch in ("aarch64", "arm64") else ("amd64" if raw_arch in ("x86_64", "amd64") else raw_arch)
+        state = str(item.get("status") or "unknown").lower()
+        return VmInfo(name=name, distro="lima", arch=arch, state=state)
+
+    return tuple(
+        vm
+        for vm in (parse_line(line) for line in raw_jsonl.splitlines())
+        if vm is not None
+    )
+
+
+def parse_preferences_json(raw_json: str | None) -> Preferences:
+    """Purely parses saved JSON preferences into an immutable `Preferences`."""
+    if not raw_json:
+        return Preferences()
+    try:
+        data = json.loads(raw_json)
+    except json.JSONDecodeError:
+        return Preferences()
+    if not isinstance(data, Mapping):
+        return Preferences()
+    raw_provider = data.get("provider")
+    raw_vm = data.get("vm_name")
+    raw_arch = data.get("arch")
+    provider = (
+        raw_provider.strip()
+        if isinstance(raw_provider, str) and raw_provider.strip() in SUPPORTED_PROVIDERS
+        else None
+    )
+    vm_name = (
+        raw_vm.strip() if isinstance(raw_vm, str) and raw_vm.strip() else None
+    )
+    arch = (
+        raw_arch.strip()
+        if isinstance(raw_arch, str) and raw_arch.strip() in ("arm64", "amd64")
+        else None
+    )
+    return Preferences(provider=provider, vm_name=vm_name, arch=arch)
+
+
+def serialize_preferences(provider: str, vm_name: str, arch: str) -> str:
+    """Serializes preferences to canonical indented JSON with trailing newline."""
+    return (
+        json.dumps(
+            {
+                "schema_version": 1,
+                "provider": provider,
+                "vm_name": vm_name,
+                "arch": arch,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
+    )
+
+
+def nixos_vms(vms: tuple[VmInfo, ...]) -> tuple[VmInfo, ...]:
+    """Filters OrbStack `vms` to NixOS machines sorted deterministically by name."""
+    return tuple(
+        sorted((vm for vm in vms if vm.distro == "nixos"), key=lambda vm: vm.name)
+    )
+
+
+def sorted_vms(vms: tuple[VmInfo, ...]) -> tuple[VmInfo, ...]:
+    """Returns `vms` sorted deterministically by name."""
+    return tuple(sorted(vms, key=lambda vm: vm.name))
+
+
+def find_vm(vms: tuple[VmInfo, ...], name: str) -> VmInfo | None:
+    """Finds a VM by exact name, or returns `None`."""
+    return next((vm for vm in vms if vm.name == name), None)
+
+
+def resolve_provider(snapshot: HostSnapshot, req: Request) -> str | None:
+    """Selects provider from `--provider`, saved prefs, or sole installed runtime."""
+    if req.provider_override in SUPPORTED_PROVIDERS:
+        return req.provider_override
+    if snapshot.saved_prefs.provider in SUPPORTED_PROVIDERS:
+        return snapshot.saved_prefs.provider
+    has_orb = snapshot.orbstack_cask_installed or snapshot.orbctl_available
+    has_lima = snapshot.lima_formula_installed or snapshot.limactl_available
+    if has_orb and not has_lima:
+        return "orbstack"
+    if has_lima and not has_orb:
+        return "lima-vz"
+    return None
+
+
+def reconcile_orbstack(
+    snapshot: HostSnapshot,
+    req: Request,
+    target_arch: str,
+) -> Outcome:
+    """Pure reconciliation for the `orbstack` provider."""
+    if not snapshot.brew_available and not snapshot.orbctl_available:
+        return ErrorOutcome(
+            exit_code=2,
+            code="prereq/missing-homebrew",
+            message=(
+                "Homebrew (`brew`) was not found on PATH and OrbStack (`orbctl`) is not installed. "
+                "Install Homebrew from https://brew.sh or install OrbStack from https://orbstack.dev."
+            ),
+        )
+
+    # Never duplicate an existing NixOS VM silently: if one or more NixOS VMs
+    # already exist and the user hasn't picked one via `--vm` or saved prefs,
+    # stop with exit 3 so the user (or coding agent) can choose which VM to use.
+    existing_nixos = nixos_vms(snapshot.orbstack_vms)
+    chosen_vm = req.vm_override or (
+        snapshot.saved_prefs.vm_name
+        if snapshot.saved_prefs.provider in (None, "orbstack")
+        else None
+    )
+
+    if chosen_vm is None and len(existing_nixos) > 0:
+        names = ", ".join(f"{vm.name} ({vm.state})" for vm in existing_nixos)
+        return NeedsVmChoice(
+            exit_code=3,
+            provider="orbstack",
+            candidates=existing_nixos,
+            default_new_name=DEFAULT_VM_NAMES["orbstack"],
+            message=(
+                f"Found existing NixOS VM(s) in OrbStack ({names}) and no saved preference. "
+                "Pass `--provider orbstack --vm <existing-name>` to designate one without duplicating, "
+                f"or `--provider orbstack --vm {DEFAULT_VM_NAMES['orbstack']}` to create a dedicated VM."
+            ),
+        )
+
+    vm_name = chosen_vm or DEFAULT_VM_NAMES["orbstack"]
+    existing_match = find_vm(snapshot.orbstack_vms, vm_name)
+
+    if existing_match is not None and existing_match.distro not in ("nixos", ""):
+        return ErrorOutcome(
+            exit_code=2,
+            code="vm/non-nixos-collision",
+            message=(
+                f"OrbStack VM {vm_name!r} already exists with distro {existing_match.distro!r}, not 'nixos'. "
+                "Choose a different `--vm <name>`."
+            ),
+        )
+
+    # Install OrbStack via Homebrew if missing, or upgrade if outdated (or
+    # below 2.3.0, which is always required for declarative `--config`).
+    vm_exists = existing_match is not None
+    needs_install = (
+        not snapshot.orbstack_cask_installed and not snapshot.orbctl_available
+    )
+    needs_min_version = (
+        not needs_install
+        and snapshot.orbstack_version is not None
+        and not version_meets_minimum(snapshot.orbstack_version)
+    )
+    needs_upgrade = (
+        not needs_install
+        and snapshot.brew_available
+        and snapshot.orbstack_cask_installed
+        and (
+            needs_min_version
+            or (snapshot.orbstack_outdated and not req.skip_brew_upgrade)
+        )
+    )
+    save_pref = (
+        snapshot.saved_prefs.provider != "orbstack"
+        or snapshot.saved_prefs.vm_name != vm_name
+        or snapshot.saved_prefs.arch != target_arch
+    )
+
+    orb_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="install-orbstack",
+                summary="Install OrbStack via Homebrew cask",
+                command=("brew", "install", "--cask", "orbstack"),
+            ),
+        )
+        if needs_install
+        else (
+            (
+                PlanAction(
+                    kind="upgrade-orbstack",
+                    summary=(
+                        f"Upgrade OrbStack via Homebrew cask "
+                        f"(observed {snapshot.orbstack_version or 'unknown'}, need >= 2.3.0)"
+                    ),
+                    command=("brew", "upgrade", "--cask", "orbstack"),
+                ),
+            )
+            if needs_upgrade
+            else ()
+        )
+    )
+
+    launch_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="launch-orbstack",
+                summary="Launch OrbStack so `orbctl` can manage VMs",
+                command=("open", "-a", "OrbStack"),
+            ),
+        )
+        if (needs_install or not snapshot.orbstack_running)
+        else ()
+    )
+
+    pref_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="save-preference",
+                summary=f"Save preference (`orbstack`, VM `{vm_name}`, {target_arch}) to `{req.prefs_path}`",
+                path=req.prefs_path,
+            ),
+        )
+        if save_pref
+        else ()
+    )
+
+    vm_actions: tuple[PlanAction, ...] = (
+        ()
+        if vm_exists
+        else (
+            PlanAction(
+                kind="create-vm",
+                summary=f"Create declarative NixOS VM `{vm_name}` ({target_arch}) using `{req.config_path}`",
+                command=(
+                    "orbctl",
+                    "create",
+                    "nixos",
+                    vm_name,
+                    "--arch",
+                    target_arch,
+                    "--config",
+                    req.config_path,
+                ),
+            ),
+        )
+    )
+
+    verify_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="verify-vm",
+                summary=f"Run `nix-nspawnery verify` inside OrbStack VM `{vm_name}`",
+                command=(
+                    "orb",
+                    "-m",
+                    vm_name,
+                    "nix",
+                    "--extra-experimental-features",
+                    "nix-command flakes",
+                    "run",
+                    req.flake_ref,
+                    "--",
+                    "verify",
+                ),
+            ),
+        )
+        if req.verify
+        else ()
+    )
+
+    actions = orb_actions + launch_actions + pref_actions + vm_actions + verify_actions
+    notes = (
+        (
+            (
+                f"Existing OrbStack NixOS VM `{vm_name}` is preserved without overwriting its `/etc/nixos/configuration.nix`. "
+                f"Run `orb -m {vm_name} nix --extra-experimental-features 'nix-command flakes' "
+                f"run {req.flake_ref} -- resolve` inside the VM to inspect or reconcile its NixOS settings."
+            ),
+        )
+        if vm_exists
+        else (
+            (
+                f"New OrbStack VM `{vm_name}` will be provisioned declaratively on first boot via `{req.config_path}` "
+                "(requires OrbStack >= 2.3.0)."
+            ),
+        )
+    )
+
+    return PlanOutcome(
+        status="ready" if not actions else "plan",
+        exit_code=0,
+        provider="orbstack",
+        vm_name=vm_name,
+        vm_exists=vm_exists,
+        target_arch=target_arch,
+        save_preference=save_pref,
+        actions=actions,
+        notes=notes,
+    )
+
+
+def reconcile_lima_vz(
+    snapshot: HostSnapshot,
+    req: Request,
+    target_arch: str,
+) -> Outcome:
+    """Pure reconciliation for `lima-vz` (Apple Virtualization.framework via Lima)."""
+    if not snapshot.brew_available and not snapshot.limactl_available:
+        return ErrorOutcome(
+            exit_code=2,
+            code="prereq/missing-homebrew",
+            message=(
+                "Homebrew (`brew`) was not found on PATH and Lima (`limactl`) is not installed. "
+                "Install Homebrew from https://brew.sh to install `lima`."
+            ),
+        )
+
+    existing_lima = sorted_vms(snapshot.lima_vms)
+    chosen_vm = req.vm_override or (
+        snapshot.saved_prefs.vm_name
+        if snapshot.saved_prefs.provider == "lima-vz"
+        else None
+    )
+
+    if chosen_vm is None and len(existing_lima) > 0:
+        names = ", ".join(f"{vm.name} ({vm.state})" for vm in existing_lima)
+        return NeedsVmChoice(
+            exit_code=3,
+            provider="lima-vz",
+            candidates=existing_lima,
+            default_new_name=DEFAULT_VM_NAMES["lima-vz"],
+            message=(
+                f"Found existing Lima VM(s) ({names}) and no saved preference. "
+                "Pass `--provider lima-vz --vm <existing-name>` to designate one without duplicating, "
+                f"or `--provider lima-vz --vm {DEFAULT_VM_NAMES['lima-vz']}` to create a dedicated VM."
+            ),
+        )
+
+    vm_name = chosen_vm or DEFAULT_VM_NAMES["lima-vz"]
+    existing_match = find_vm(snapshot.lima_vms, vm_name)
+    vm_exists = existing_match is not None
+
+    needs_install = (
+        not snapshot.lima_formula_installed and not snapshot.limactl_available
+    )
+    needs_upgrade = (
+        not needs_install
+        and snapshot.brew_available
+        and snapshot.lima_formula_installed
+        and snapshot.lima_outdated
+        and not req.skip_brew_upgrade
+    )
+    save_pref = (
+        snapshot.saved_prefs.provider != "lima-vz"
+        or snapshot.saved_prefs.vm_name != vm_name
+        or snapshot.saved_prefs.arch != target_arch
+    )
+
+    lima_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="install-lima",
+                summary="Install Lima (Apple Virtualization.framework `vz`) via Homebrew",
+                command=("brew", "install", "lima"),
+            ),
+        )
+        if needs_install
+        else (
+            (
+                PlanAction(
+                    kind="upgrade-lima",
+                    summary=f"Upgrade Lima via Homebrew (observed {snapshot.lima_version or 'unknown'})",
+                    command=("brew", "upgrade", "lima"),
+                ),
+            )
+            if needs_upgrade
+            else ()
+        )
+    )
+
+    pref_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="save-preference",
+                summary=f"Save preference (`lima-vz`, VM `{vm_name}`, {target_arch}) to `{req.prefs_path}`",
+                path=req.prefs_path,
+            ),
+        )
+        if save_pref
+        else ()
+    )
+
+    lima_arch = "aarch64" if target_arch == "arm64" else "x86_64"
+    vm_actions: tuple[PlanAction, ...] = (
+        ()
+        if vm_exists
+        else (
+            PlanAction(
+                kind="create-vm",
+                summary=(
+                    f"Create Apple Virtualization (`vz`) Lima VM `{vm_name}` ({lima_arch}) "
+                    f"from `{req.lima_template}`"
+                ),
+                command=(
+                    "limactl",
+                    "start",
+                    "--vm-type=vz",
+                    f"--arch={lima_arch}",
+                    f"--name={vm_name}",
+                    "--tty=false",
+                    req.lima_template,
+                ),
+            ),
+        )
+    )
+
+    verify_actions: tuple[PlanAction, ...] = (
+        (
+            PlanAction(
+                kind="verify-vm",
+                summary=f"Run `nix-nspawnery verify` inside Lima VM `{vm_name}`",
+                command=(
+                    "limactl",
+                    "shell",
+                    vm_name,
+                    "nix",
+                    "--extra-experimental-features",
+                    "nix-command flakes",
+                    "run",
+                    req.flake_ref,
+                    "--",
+                    "verify",
+                ),
+            ),
+        )
+        if req.verify
+        else ()
+    )
+
+    actions = lima_actions + pref_actions + vm_actions + verify_actions
+    notes = (
+        (
+            f"After `{vm_name}` is running, run `limactl shell {vm_name} nix "
+            f"--extra-experimental-features 'nix-command flakes' run {req.flake_ref} -- resolve` "
+            "inside the VM to check and apply `systemd-nspawn` sandbox settings."
+        ),
+    )
+
+    return PlanOutcome(
+        status="ready" if not actions else "plan",
+        exit_code=0,
+        provider="lima-vz",
+        vm_name=vm_name,
+        vm_exists=vm_exists,
+        target_arch=target_arch,
+        save_preference=save_pref,
+        actions=actions,
+        notes=notes,
+    )
+
+
+def reconcile(snapshot: HostSnapshot, req: Request) -> Outcome:
+    """Purely computes the deterministic reconciliation outcome from `snapshot`."""
+    if snapshot.os_name != "darwin":
+        return ErrorOutcome(
+            exit_code=2,
+            code="host/unsupported-os",
+            message=(
+                f"macOS VM bootstrap is for macOS (darwin), not {snapshot.os_name!r}. "
+                "On Linux, run `nix-nspawnery resolve` directly."
+            ),
+        )
+
+    if req.vm_override is not None:
+        vm_err = validate_vm_name(req.vm_override)
+        if vm_err is not None:
+            return ErrorOutcome(exit_code=2, code="cli/invalid-vm-name", message=vm_err)
+
+    provider = resolve_provider(snapshot, req)
+    if provider is None:
+        return NeedsProviderChoice(
+            exit_code=3,
+            options=PROVIDER_CATALOG,
+            message=(
+                "Choose a macOS Linux VM provider (`--provider orbstack` or `--provider lima-vz`) "
+                "before installing or creating a VM."
+            ),
+        )
+
+    target_arch = resolve_target_arch(
+        req.arch_override
+        if req.arch_override != "auto"
+        else (snapshot.saved_prefs.arch or "auto"),
+        snapshot.host_arch,
+    )
+
+    if provider == "orbstack":
+        return reconcile_orbstack(snapshot, req, target_arch)
+    return reconcile_lima_vz(snapshot, req, target_arch)
+
+
+def snapshot_to_dict(snapshot: HostSnapshot, prefs_path: str) -> dict[str, Any]:
+    """Converts a read-only `HostSnapshot` to a JSON-serializable status map."""
+    return {
+        "kind": "bootstrap-status",
+        "exit_code": 0,
+        "os": snapshot.os_name,
+        "arch": snapshot.host_arch,
+        "brew_available": snapshot.brew_available,
+        "prefs_path": prefs_path,
+        "saved_preferences": {
+            "provider": snapshot.saved_prefs.provider,
+            "vm_name": snapshot.saved_prefs.vm_name,
+            "arch": snapshot.saved_prefs.arch,
+        },
+        "providers": {
+            "orbstack": {
+                "cask_installed": snapshot.orbstack_cask_installed,
+                "orbctl_available": snapshot.orbctl_available,
+                "version": snapshot.orbstack_version,
+                "outdated": snapshot.orbstack_outdated,
+                "running": snapshot.orbstack_running,
+                "vms": [
+                    {
+                        "name": vm.name,
+                        "distro": vm.distro,
+                        "arch": vm.arch,
+                        "state": vm.state,
+                    }
+                    for vm in snapshot.orbstack_vms
+                ],
+            },
+            "lima-vz": {
+                "formula_installed": snapshot.lima_formula_installed,
+                "limactl_available": snapshot.limactl_available,
+                "version": snapshot.lima_version,
+                "outdated": snapshot.lima_outdated,
+                "vms": [
+                    {
+                        "name": vm.name,
+                        "distro": vm.distro,
+                        "arch": vm.arch,
+                        "state": vm.state,
+                    }
+                    for vm in snapshot.lima_vms
+                ],
+            },
+        },
+    }
+
+
+def render_status_human(snapshot: HostSnapshot, prefs_path: str) -> str:
+    """Purely renders a read-only `HostSnapshot` for terminal output."""
+    orb_vms = ", ".join(
+        f"{vm.name} ({vm.distro or 'unknown'}, {vm.state})"
+        for vm in snapshot.orbstack_vms
+    )
+    lima_vms = ", ".join(
+        f"{vm.name} ({vm.state})" for vm in snapshot.lima_vms
+    )
+    lines = (
+        f"macOS VM bootstrap status ({snapshot.os_name}/{snapshot.host_arch})",
+        f"  brew: {'available' if snapshot.brew_available else 'missing'}",
+        f"  saved prefs ({prefs_path}): provider={snapshot.saved_prefs.provider or 'none'}, vm={snapshot.saved_prefs.vm_name or 'none'}",
+        f"  orbstack: version={snapshot.orbstack_version or 'not-installed'}, running={snapshot.orbstack_running}, outdated={snapshot.orbstack_outdated}",
+        f"    vms: {orb_vms or '(none)'}",
+        f"  lima-vz: version={snapshot.lima_version or 'not-installed'}, outdated={snapshot.lima_outdated}",
+        f"    vms: {lima_vms or '(none)'}",
+    )
+    return "\n".join(lines) + "\n"
+
+
+def outcome_to_dict(outcome: Outcome) -> dict[str, Any]:
+    """Converts an immutable `Outcome` to a JSON-serializable dictionary."""
+    if isinstance(outcome, PlanOutcome):
+        return {
+            "kind": "bootstrap",
+            "status": outcome.status,
+            "exit_code": outcome.exit_code,
+            "provider": outcome.provider,
+            "vm_name": outcome.vm_name,
+            "vm_exists": outcome.vm_exists,
+            "target_arch": outcome.target_arch,
+            "save_preference": outcome.save_preference,
+            "actions": [
+                {
+                    "kind": a.kind,
+                    "summary": a.summary,
+                    **({"command": list(a.command)} if a.command else {}),
+                    **({"path": a.path} if a.path else {}),
+                }
+                for a in outcome.actions
+            ],
+            "notes": list(outcome.notes),
+        }
+    if isinstance(outcome, NeedsProviderChoice):
+        return {
+            "kind": "bootstrap",
+            "status": "needs-provider-choice",
+            "exit_code": outcome.exit_code,
+            "options": [
+                {"id": pid, "name": pname, "summary": psummary}
+                for pid, pname, psummary in outcome.options
+            ],
+            "message": outcome.message,
+        }
+    if isinstance(outcome, NeedsVmChoice):
+        return {
+            "kind": "bootstrap",
+            "status": "needs-vm-choice",
+            "exit_code": outcome.exit_code,
+            "provider": outcome.provider,
+            "default_new_name": outcome.default_new_name,
+            "candidates": [
+                {
+                    "name": vm.name,
+                    "distro": vm.distro,
+                    "arch": vm.arch,
+                    "state": vm.state,
+                }
+                for vm in outcome.candidates
+            ],
+            "message": outcome.message,
+        }
+    return {
+        "kind": "error",
+        "ok": False,
+        "exit_code": outcome.exit_code,
+        "code": outcome.code,
+        "message": outcome.message,
+    }
+
+
+def render_human(outcome: Outcome, mode: str) -> str:
+    """Purely renders an `Outcome` for human terminal output."""
+    if isinstance(outcome, ErrorOutcome):
+        return f"error [{outcome.code}]: {outcome.message}\n"
+    if isinstance(outcome, NeedsProviderChoice):
+        lines = (
+            "macOS VM bootstrap: needs-provider-choice (exit 3)",
+            outcome.message,
+            "",
+            "Available providers:",
+            *(f"  - {pid} ({pname}): {psummary}" for pid, pname, psummary in outcome.options),
+        )
+        return "\n".join(lines) + "\n"
+    if isinstance(outcome, NeedsVmChoice):
+        lines = (
+            f"macOS VM bootstrap ({outcome.provider}): needs-vm-choice (exit 3)",
+            outcome.message,
+            "",
+            "Existing VMs:",
+            *(
+                f"  - {vm.name} (distro={vm.distro or 'unknown'}, arch={vm.arch or 'unknown'}, state={vm.state})"
+                for vm in outcome.candidates
+            ),
+        )
+        return "\n".join(lines) + "\n"
+    header = (
+        f"macOS VM bootstrap ({outcome.provider}, {mode}): {outcome.status} "
+        f"— VM `{outcome.vm_name}` ({outcome.target_arch})"
+    )
+    action_lines = (
+        ("  (no actions needed)",)
+        if not outcome.actions
+        else tuple(
+            f"  {idx}. [{a.kind}] {a.summary}"
+            + (f"\n     $ {' '.join(a.command)}" if a.command else "")
+            for idx, a in enumerate(outcome.actions, start=1)
+        )
+    )
+    note_lines = (
+        ("", "Notes:", *(f"  - {n}" for n in outcome.notes)) if outcome.notes else ()
+    )
+    return (
+        "\n".join((header, "", "Planned actions:", *action_lines, *note_lines)) + "\n"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Thin I/O shell
+# ---------------------------------------------------------------------------
+
+
+def default_prefs_path() -> str:
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return str(base / "nix-nspawnery" / "bootstrap.json")
+
+
+def default_config_path() -> str:
+    repo_root = Path(__file__).resolve().parent.parent
+    return str(repo_root / "examples" / "orbstack-nixos.nix")
+
+
+def run_capture(argv: tuple[str, ...], timeout: int = 15) -> tuple[int, str, str]:
+    try:
+        proc = subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return (proc.returncode, proc.stdout, proc.stderr)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return (127, "", str(exc))
+
+
+def find_executable(name: str, fallbacks: tuple[str, ...]) -> str | None:
+    found = shutil.which(name)
+    if found is not None:
+        return found
+    return next((p for p in fallbacks if os.access(p, os.X_OK)), None)
+
+
+def observe_brew_package(
+    brew_bin: str | None,
+    name: str,
+    *,
+    is_cask: bool,
+) -> tuple[bool, str | None, bool]:
+    """Checks Homebrew formula/cask installation, version, and outdated status."""
+    if brew_bin is None:
+        return (False, None, False)
+    kind_flag = ("--cask",) if is_cask else ("--formula",)
+    rc, out, _ = run_capture((brew_bin, "list", *kind_flag, "--versions", name))
+    if rc != 0 or not out.strip():
+        return (False, None, False)
+    tokens = out.strip().split()
+    version = tokens[1] if len(tokens) >= 2 else None
+    out_rc, out_stdout, _ = run_capture(
+        (brew_bin, "outdated", *kind_flag, "--quiet", name)
+    )
+    outdated = out_rc == 0 and name in out_stdout.splitlines()
+    return (True, version, outdated)
+
+
+def observe_orbctl(
+    orbctl_bin: str | None,
+) -> tuple[bool, str | None, tuple[VmInfo, ...]]:
+    """Checks OrbStack daemon status and lists VMs without waking stopped VMs."""
+    if orbctl_bin is None:
+        return (False, None, ())
+    st_rc, st_out, _ = run_capture((orbctl_bin, "status"))
+    running = st_rc == 0 and "running" in st_out.lower()
+    ver_rc, ver_out, _ = run_capture((orbctl_bin, "version"))
+    ver_parsed = (
+        ver_out.splitlines()[0].strip()
+        if ver_rc == 0 and ver_out.strip()
+        else None
+    )
+    # If OrbStack is not running, stop here rather than launching it during `--plan`.
+    if not running:
+        return (False, ver_parsed, ())
+    ls_rc, ls_out, _ = run_capture((orbctl_bin, "list", "--format", "json"))
+    vms = parse_orbctl_list_json(ls_out) if ls_rc == 0 else ()
+    return (True, ver_parsed, vms)
+
+
+def observe_limactl(limactl_bin: str | None) -> tuple[str | None, tuple[VmInfo, ...]]:
+    """Checks Lima version and lists existing Lima VMs without starting any VM."""
+    if limactl_bin is None:
+        return (None, ())
+    ver_rc, ver_out, _ = run_capture((limactl_bin, "--version"))
+    ver_parsed = ver_out.strip() if ver_rc == 0 and ver_out.strip() else None
+    ls_rc, ls_out, _ = run_capture((limactl_bin, "list", "--json"))
+    vms = parse_limactl_list_jsonl(ls_out) if ls_rc == 0 else ()
+    return (ver_parsed, vms)
+
+
+def observe_host(prefs_path: str) -> HostSnapshot:
+    """Read-only host probe checking Homebrew, OrbStack, Lima (`vz`), and prefs."""
+    # Check standard Apple Silicon / Intel macOS install paths in addition to
+    # PATH so non-interactive agent shells still find `brew`, `orbctl`, and `limactl`.
+    brew_bin = find_executable(
+        "brew", ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
+    )
+    orbctl_bin = find_executable(
+        "orbctl",
+        (
+            "/usr/local/bin/orbctl",
+            "/opt/homebrew/bin/orbctl",
+            "/Applications/OrbStack.app/Contents/MacOS/bin/orbctl",
+        ),
+    )
+    limactl_bin = find_executable(
+        "limactl", ("/opt/homebrew/bin/limactl", "/usr/local/bin/limactl")
+    )
+    orb_cask, orb_brew_ver, orb_outdated = observe_brew_package(
+        brew_bin, "orbstack", is_cask=True
+    )
+    orb_running, orbctl_ver, orb_vms = observe_orbctl(orbctl_bin)
+    lima_formula, lima_brew_ver, lima_outdated = observe_brew_package(
+        brew_bin, "lima", is_cask=False
+    )
+    limactl_ver, lima_vms = observe_limactl(limactl_bin)
+    prefs_file = Path(prefs_path)
+    raw_prefs = prefs_file.read_text(encoding="utf-8") if prefs_file.is_file() else None
+    return HostSnapshot(
+        os_name=platform.system().lower(),
+        host_arch=platform.machine(),
+        brew_available=brew_bin is not None,
+        orbstack_cask_installed=orb_cask,
+        orbstack_version=orbctl_ver or orb_brew_ver,
+        orbstack_outdated=orb_outdated,
+        orbctl_available=orbctl_bin is not None,
+        orbstack_running=orb_running,
+        orbstack_vms=orb_vms,
+        lima_formula_installed=lima_formula,
+        lima_version=limactl_ver or lima_brew_ver,
+        lima_outdated=lima_outdated,
+        limactl_available=limactl_bin is not None,
+        lima_vms=lima_vms,
+        saved_prefs=parse_preferences_json(raw_prefs),
+    )
+
+
+def prompt_interactive_provider(choice: NeedsProviderChoice) -> str | None:
+    print("Choose a macOS Linux VM provider:", file=sys.stderr)
+    for idx, (pid, pname, psummary) in enumerate(choice.options, start=1):
+        print(f"  {idx}. {pid} ({pname}) — {psummary}", file=sys.stderr)
+    try:
+        answer = input("Select provider [1]: ").strip()
+    except EOFError:
+        return None
+    if not answer or answer == "1":
+        return choice.options[0][0]
+    if answer.isdigit():
+        idx = int(answer)
+        if 1 <= idx <= len(choice.options):
+            return choice.options[idx - 1][0]
+    return answer if answer in SUPPORTED_PROVIDERS else None
+
+
+def prompt_interactive_vm(choice: NeedsVmChoice) -> str | None:
+    print(f"Existing VMs found in {choice.provider}:", file=sys.stderr)
+    for idx, vm in enumerate(choice.candidates, start=1):
+        print(f"  {idx}. {vm.name} ({vm.arch or 'unknown'}, {vm.state})", file=sys.stderr)
+    print(f"  0. Create a new VM (default: {choice.default_new_name})", file=sys.stderr)
+    try:
+        answer = input("Select a VM number or enter a VM name: ").strip()
+    except EOFError:
+        return None
+    if not answer:
+        return None
+    if answer == "0":
+        try:
+            new_name = input(f"New VM name [{choice.default_new_name}]: ").strip()
+        except EOFError:
+            return None
+        return new_name or choice.default_new_name
+    if answer.isdigit():
+        idx = int(answer)
+        if 1 <= idx <= len(choice.candidates):
+            return choice.candidates[idx - 1].name
+    return answer
+
+
+def execute_plan(outcome: PlanOutcome, req: Request) -> int:
+    for action in outcome.actions:
+        if action.kind == "save-preference" and action.path is not None:
+            target = Path(action.path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                serialize_preferences(
+                    outcome.provider, outcome.vm_name, outcome.target_arch
+                ),
+                encoding="utf-8",
+            )
+            continue
+        if (
+            action.kind == "create-vm"
+            and outcome.provider == "orbstack"
+            and not Path(req.config_path).is_file()
+        ):
+            print(
+                f"error [config/not-found]: NixOS VM config file not found: {req.config_path}",
+                file=sys.stderr,
+            )
+            return 2
+        if action.command:
+            print(f"==> {action.summary}", file=sys.stderr)
+            proc = subprocess.run(action.command, check=False)
+            if proc.returncode != 0:
+                print(
+                    f"error [apply/command-failed]: `{' '.join(action.command)}` exited {proc.returncode}",
+                    file=sys.stderr,
+                )
+                return 1
+    return 0
+
+
+def add_common_options(parser: argparse.ArgumentParser) -> None:
+    """Registers shared options common across subcommands."""
+    parser.add_argument(
+        "--prefs-file",
+        dest="prefs_path",
+        default=default_prefs_path(),
+        help="Path to saved preferences JSON (default: $XDG_CONFIG_HOME/nix-nspawnery/bootstrap.json).",
+    )
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help="Never prompt on stdin; exit 3 when a provider or VM choice is needed.",
+    )
+    parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
+
+def add_reconcile_options(parser: argparse.ArgumentParser) -> None:
+    """Registers provider, VM, and provisioning options for `plan`, `apply`, and `verify`."""
+    add_common_options(parser)
+    parser.add_argument(
+        "--provider",
+        dest="provider_override",
+        choices=SUPPORTED_PROVIDERS,
+        default=None,
+        help="Select macOS VM provider: `orbstack` or `lima-vz` (Apple Virtualization.framework).",
+    )
+    parser.add_argument(
+        "--vm",
+        dest="vm_override",
+        default=None,
+        help="Designate an existing VM name or create a new VM with this name.",
+    )
+    parser.add_argument(
+        "--arch",
+        dest="arch_override",
+        choices=("auto", "arm64", "amd64"),
+        default="auto",
+        help="Target VM architecture (default: auto).",
+    )
+    parser.add_argument(
+        "--config",
+        dest="config_path",
+        default=default_config_path(),
+        help="Path to declarative NixOS guest config for OrbStack `orbctl create --config`.",
+    )
+    parser.add_argument(
+        "--lima-template",
+        dest="lima_template",
+        default=DEFAULT_LIMA_TEMPLATE,
+        help=f"Lima template passed to `limactl start --vm-type=vz` (default: {DEFAULT_LIMA_TEMPLATE}).",
+    )
+    parser.add_argument(
+        "--skip-brew-upgrade",
+        action="store_true",
+        help="Skip Homebrew upgrade when the installed runtime already meets minimum version requirements.",
+    )
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="Include `nix-nspawnery verify` inside the NixOS VM.",
+    )
+    parser.add_argument(
+        "--flake",
+        dest="flake_ref",
+        default=DEFAULT_FLAKE_REF,
+        help=f"Flake reference used for `verify` (default: {DEFAULT_FLAKE_REF}).",
+    )
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bootstrap",
+        description=(
+            "Declaratively ensure a macOS NixOS VM provider (OrbStack or Lima on Apple "
+            "Virtualization.framework `vz`) and a NixOS VM exist without duplicating VMs."
+        ),
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    status_parser = subparsers.add_parser(
+        "status",
+        help="Read-only probe of Homebrew, OrbStack, Lima (`vz`), VMs, and saved preferences.",
+    )
+    add_common_options(status_parser)
+
+    plan_parser = subparsers.add_parser(
+        "plan",
+        help="Read-only desired-state diff; prints planned actions without modifying the host.",
+    )
+    add_reconcile_options(plan_parser)
+
+    apply_parser = subparsers.add_parser(
+        "apply",
+        help="Execute planned Homebrew install/upgrade, save preference, and create VM if absent.",
+    )
+    add_reconcile_options(apply_parser)
+
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Run `nix-nspawnery verify` inside the designated NixOS VM.",
+    )
+    add_reconcile_options(verify_parser)
+
+    return parser
+
+
+def resolve_interactively(
+    snapshot: HostSnapshot,
+    req: Request,
+) -> tuple[Request, Outcome]:
+    """Resolves interactive provider and/or VM prompts on a TTY without mutating `req`."""
+    outcome = reconcile(snapshot, req)
+    can_prompt = not req.non_interactive and not req.as_json and sys.stdin.isatty()
+    if not can_prompt:
+        return (req, outcome)
+
+    req_after_provider, outcome_after_provider = (
+        (
+            Request(
+                mode=req.mode,
+                provider_override=chosen_p,
+                vm_override=req.vm_override,
+                arch_override=req.arch_override,
+                config_path=req.config_path,
+                lima_template=req.lima_template,
+                prefs_path=req.prefs_path,
+                skip_brew_upgrade=req.skip_brew_upgrade,
+                verify=req.verify,
+                non_interactive=req.non_interactive,
+                as_json=req.as_json,
+                flake_ref=req.flake_ref,
+            ),
+            reconcile(
+                snapshot,
+                Request(
+                    mode=req.mode,
+                    provider_override=chosen_p,
+                    vm_override=req.vm_override,
+                    arch_override=req.arch_override,
+                    config_path=req.config_path,
+                    lima_template=req.lima_template,
+                    prefs_path=req.prefs_path,
+                    skip_brew_upgrade=req.skip_brew_upgrade,
+                    verify=req.verify,
+                    non_interactive=req.non_interactive,
+                    as_json=req.as_json,
+                    flake_ref=req.flake_ref,
+                ),
+            ),
+        )
+        if (
+            isinstance(outcome, NeedsProviderChoice)
+            and (chosen_p := prompt_interactive_provider(outcome)) is not None
+        )
+        else (req, outcome)
+    )
+
+    if (
+        isinstance(outcome_after_provider, NeedsVmChoice)
+        and (chosen_vm := prompt_interactive_vm(outcome_after_provider)) is not None
+    ):
+        final_req = Request(
+            mode=req_after_provider.mode,
+            provider_override=req_after_provider.provider_override,
+            vm_override=chosen_vm,
+            arch_override=req_after_provider.arch_override,
+            config_path=req_after_provider.config_path,
+            lima_template=req_after_provider.lima_template,
+            prefs_path=req_after_provider.prefs_path,
+            skip_brew_upgrade=req_after_provider.skip_brew_upgrade,
+            verify=req_after_provider.verify,
+            non_interactive=True,
+            as_json=req_after_provider.as_json,
+            flake_ref=req_after_provider.flake_ref,
+        )
+        return (final_req, reconcile(snapshot, final_req))
+
+    return (req_after_provider, outcome_after_provider)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ns = build_arg_parser().parse_args(argv)
+    snapshot = observe_host(ns.prefs_path)
+
+    if ns.command == "status":
+        if ns.as_json:
+            print(json.dumps(snapshot_to_dict(snapshot, ns.prefs_path), indent=2, sort_keys=True))
+        else:
+            print(render_status_human(snapshot, ns.prefs_path), end="")
+        return 0
+
+    is_verify_cmd = ns.command == "verify"
+    initial_req = Request(
+        mode="apply" if ns.command in ("apply", "verify") else "plan",
+        provider_override=ns.provider_override,
+        vm_override=ns.vm_override,
+        arch_override=ns.arch_override,
+        config_path=ns.config_path,
+        lima_template=ns.lima_template,
+        prefs_path=ns.prefs_path,
+        skip_brew_upgrade=ns.skip_brew_upgrade,
+        verify=True if is_verify_cmd else ns.verify,
+        non_interactive=ns.non_interactive,
+        as_json=ns.as_json,
+        flake_ref=ns.flake_ref,
+    )
+    final_req, outcome = resolve_interactively(snapshot, initial_req)
+
+    if is_verify_cmd and isinstance(outcome, PlanOutcome):
+        verify_only = PlanOutcome(
+            status=outcome.status,
+            exit_code=outcome.exit_code,
+            provider=outcome.provider,
+            vm_name=outcome.vm_name,
+            vm_exists=outcome.vm_exists,
+            target_arch=outcome.target_arch,
+            save_preference=False,
+            actions=tuple(a for a in outcome.actions if a.kind == "verify-vm"),
+            notes=outcome.notes,
+        )
+        if not verify_only.vm_exists:
+            err = ErrorOutcome(
+                exit_code=1,
+                code="verify/vm-not-found",
+                message=(
+                    f"VM `{verify_only.vm_name}` does not exist yet under `{verify_only.provider}`. "
+                    f"Run `scripts/bootstrap apply --provider {verify_only.provider} --vm {verify_only.vm_name}` first."
+                ),
+            )
+            if final_req.as_json:
+                print(json.dumps(outcome_to_dict(err), indent=2, sort_keys=True))
+            else:
+                print(render_human(err, "verify"), end="", file=sys.stderr)
+            return err.exit_code
+        if final_req.as_json:
+            print(json.dumps(outcome_to_dict(verify_only), indent=2, sort_keys=True))
+        else:
+            print(render_human(verify_only, "verify"), end="")
+        return execute_plan(verify_only, final_req)
+
+    if final_req.as_json:
+        print(json.dumps(outcome_to_dict(outcome), indent=2, sort_keys=True))
+    else:
+        stream = sys.stderr if isinstance(outcome, ErrorOutcome) else sys.stdout
+        print(render_human(outcome, final_req.mode), end="", file=stream)
+
+    if final_req.mode == "apply" and isinstance(outcome, PlanOutcome):
+        return execute_plan(outcome, final_req)
+    return outcome.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

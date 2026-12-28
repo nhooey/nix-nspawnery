@@ -56,6 +56,15 @@
         ];
       };
 
+      pythonSrc = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.unions [
+          ../examples
+          ../scripts
+          ../tests/python
+        ];
+      };
+
       mkConformanceCheck =
         {
           name,
@@ -127,6 +136,11 @@
           nixosModule = self.nixosModules.nspawn-host;
           orbstackNixosModule = self.nixosModules.orbstack-nspawn-host;
         };
+
+        python-bootstrap-tests = pkgs.runCommand "nix-nspawnery-python-bootstrap-tests" {
+          src = pythonSrc;
+          nativeBuildInputs = [ pkgs.python3 ];
+        } (builtins.readFile ../tools/check-python-tests);
 
         sentence-per-line-canary = pkgs.runCommand "nix-nspawnery-sentence-per-line-canary" {
           fixture = ../test/fixtures/markdown/gfm-alert-canary.md;

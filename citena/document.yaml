@@ -66,31 +66,51 @@ nodes:
               Paste this prompt into your agent session:
 
               ```text
-              Ensure this system is ready for sandboxed `systemd-nspawn` NixOS
-              container tests using `github:nhooey/nix-nspawnery`:
+              Help me get a `systemd-nspawn`-capable Nix environment ready using
+              `github:nhooey/nix-nspawnery` without making changes before asking:
 
-              1. Check whether `nix` is installed (`command -v nix`). If Nix is
-                 missing, ask me how I want to install it (for example Determinate
-                 Nix or the upstream Nix installer) before installing anything.
+              1. Check the OS (`uname -s`) and whether `nix` is installed
+                 (`command -v nix`). If Nix is not installed yet, do not
+                 install anything before asking me which approach I prefer:
+                 - On macOS: run Nix inside a Linux/NixOS VM (keeps macOS
+                   untouched; OrbStack is free for personal use, easy, and
+                   the fastest macOS VM, or Lima on Apple `vz`), OR install
+                   Nix on macOS + a Linux builder.
+                 - On non-NixOS Linux: install Nix (Determinate Nix or
+                   upstream Nix) on this host, OR use a remote NixOS host.
+                 - On Windows: use WSL2 with `systemd=true` (or NixOS-WSL),
+                   OR point at a remote Linux NixOS host over SSH.
 
-              2. Run:
+              2. If I choose the macOS VM-only path (no Nix on macOS), clone
+                 `https://github.com/nhooey/nix-nspawnery.git` (if not
+                 already in a local checkout) and use `scripts/bootstrap`
+                 (`status`, `plan`, `apply`, `verify`; supports `orbstack`
+                 and `lima-vz` on Apple Virtualization.framework):
+                 - Run `python3 scripts/bootstrap plan --non-interactive --json`.
+                 - If it exits `3` (`needs-provider-choice` or `needs-vm-choice`),
+                   show me the providers or existing VMs and ask which to use
+                   so we never duplicate VMs.
+                 - After I confirm, run:
+                   python3 scripts/bootstrap apply \
+                     --provider <provider> --vm <chosen> --verify
+                   to install/upgrade the provider via Homebrew, save my
+                   preference, create the VM if absent, and run `verify`.
+
+              3. If Nix is already on the host (or inside the NixOS VM), run:
                  nix --extra-experimental-features 'nix-command flakes' \
                    run github:nhooey/nix-nspawnery -- resolve --json
 
-              3. If status is `ready` or `ready-to-verify`, run:
+              4. If `resolve` reports `ready` or `ready-to-verify`, run:
                  nix --extra-experimental-features 'nix-command flakes' \
                    run github:nhooey/nix-nspawnery -- verify
 
-              4. If `resolve` exits `3` (`needs-preference`), summarize the
-                 `included_backends` options and caveats for me and ask which
-                 backend I want before making any changes.
-
-              5. Once a backend is selected (or auto-selected on Linux), review
-                 the declarative config changes from `plan` with me, apply them
-                 to my system configuration, and finish by running `verify`
-                 above to confirm container tests pass end to end.
+              5. If `resolve` exits `3` (`needs-preference`), summarize the
+                 `included_backends` options and caveats for me, ask which
+                 backend I want, review the declarative `plan` changes before
+                 applying them, and finish with `verify`.
               ```
 
+              On macOS, you do not have to install Nix on the host to try this: `scripts/bootstrap` (`status`, `plan`, `apply`, `verify`) runs on stock macOS Python 3 (zero third-party dependencies), supports both OrbStack (`--provider orbstack`, `>= 2.3.0` with `examples/orbstack-nixos.nix`) and Lima on Apple `Virtualization.framework` (`--provider lima-vz`), and saves your chosen provider and VM in `$XDG_CONFIG_HOME/nix-nspawnery/bootstrap.json` without duplicating existing VMs.
               Passing `--extra-experimental-features 'nix-command flakes'` ensures the bootstrap check works on stock Nix installations before `/etc/nix/nix.conf` is configured.
               The agent never has to guess `/etc/nix` flags, never wakes stopped OrbStack VMs while probing, and has a single ~5-second `verify` command to prove the machine actually works.
       - id: quick-start
@@ -101,7 +121,58 @@ nodes:
           - id: quick-start-body
             kind: prose
             body: |
-              Run `nix-nspawnery` directly with `nix run` — nothing is installed or modified on your host:
+              ### macOS without Nix yet (VM-only via `scripts/bootstrap`)
+
+              Run Nix and `systemd-nspawn` entirely inside a local NixOS VM without installing Nix on macOS:
+
+              ```bash
+              git clone https://github.com/nhooey/nix-nspawnery.git
+              cd nix-nspawnery
+
+              # 1. Inspect Homebrew, OrbStack, Lima (vz), and existing VMs (read-only)
+              python3 scripts/bootstrap status
+
+              # 2. Preview planned actions without modifying your Mac
+              python3 scripts/bootstrap plan
+
+              # 3. Install/upgrade provider, create VM if absent, and verify (~5s smoke test)
+              python3 scripts/bootstrap apply --provider orbstack --verify
+              ```
+
+              ### Linux without Nix yet (Ubuntu, Debian, Fedora, Arch, etc.)
+
+              Install Nix (for example Determinate Nix or the upstream multi-user Nix installer), then let `nix-nspawnery` emit the exact `/etc/nix/nix.conf` (or `/etc/nix/nix.custom.conf`) additions:
+
+              ```bash
+              # 1. Inspect kernel cgroups v2, systemd-nspawn, nf_tables, and sch_netem
+              nix --extra-experimental-features 'nix-command flakes' \
+                run github:nhooey/nix-nspawnery -- observe
+
+              # 2. Emit exact /etc/nix config additions (auto-selects local-linux)
+              nix --extra-experimental-features 'nix-command flakes' \
+                run github:nhooey/nix-nspawnery -- resolve
+
+              # 3. After applying the /etc/nix changes and restarting nix-daemon, verify
+              nix --extra-experimental-features 'nix-command flakes' \
+                run github:nhooey/nix-nspawnery -- verify
+              ```
+
+              ### Windows (WSL2)
+
+              Sandboxed `systemd-nspawn` container tests require a Linux kernel with `systemd` and cgroups v2, so on Windows run inside WSL2 (either NixOS-WSL or a Linux WSL2 distro with `systemd=true` in `/etc/wsl.conf`):
+
+              ```ini
+              # /etc/wsl.conf inside your WSL2 Linux distro (then run `wsl --shutdown` in PowerShell)
+              [boot]
+              systemd=true
+              ```
+
+              Inside WSL2 (with Nix installed, or in NixOS-WSL), run the same `observe`, `resolve`, and `verify` commands as Linux above.
+              If the default WSL2 kernel lacks `nf_tables` bridge hooks or `sch_netem`, either use a custom WSL2 kernel with those modules enabled or configure `remote-linux-builder` against a LAN/Tailscale Linux NixOS host.
+
+              ### Already have Nix (NixOS, Linux, or macOS with Nix)
+
+              Run `nix-nspawnery` directly with `nix run` — nothing is installed or modified on your host (pass `--extra-experimental-features 'nix-command flakes'` if flakes are not enabled in `/etc/nix/nix.conf` yet):
 
               ```bash
               # 1. Inspect your host and check which prerequisites are missing
@@ -118,7 +189,7 @@ nodes:
               ```
 
               On Linux, `resolve` automatically selects `local-nixos` (on NixOS) or `local-linux` (on other distributions) when prerequisites are missing.
-              On macOS, multiple valid Linux-builder backends exist (`orbstack-nixos`, `nix-darwin-linux-builder`, `remote-linux-builder`, `lima-nixos`, `utm-nixos`), so `resolve` exits with code `3` (`needs-preference`) until you pass `--backend <id>` or save your preference in `$XDG_CONFIG_HOME/nix-nspawnery/config.yaml`.
+              On macOS, multiple valid Linux-builder backends apply (see [Comparing viable macOS backends](#comparing-viable-macos-backends)), so `resolve` exits with code `3` (`needs-preference`) until you pass `--backend <id>` or save your preference in `$XDG_CONFIG_HOME/nix-nspawnery/config.yaml`.
       - id: using-nix-modules
         kind: section
         level: 2
@@ -153,7 +224,7 @@ nodes:
 
               ### macOS (`nix-darwin`) + OrbStack NixOS VM
 
-              On Apple Silicon macOS, pair `darwinModules.default` on the macOS host with `nixosModules.orbstack-nspawn-host` inside an OrbStack NixOS VM (`orbctl create nixos orbstack-nspawn --arch arm64`):
+              On Apple Silicon macOS, pair `darwinModules.default` on the macOS host with `nixosModules.orbstack-nspawn-host` inside an OrbStack NixOS VM (on OrbStack `v2.3.0+`, provision directly with `orbctl create nixos orbstack-nspawn --arch arm64 --config examples/orbstack-nixos.nix`):
 
               ```nix
               # darwin-configuration.nix (macOS host)
