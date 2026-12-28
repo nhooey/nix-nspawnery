@@ -341,21 +341,28 @@
                   "sudo darwin-rebuild switch --flake .#<host>"
                   (str "nix store info --store ssh-ng://" ssh_user "@" name " --json")
                   "nix-nspawnery verify"]}
-      {:title (str "OrbStack NixOS VM + vanilla macOS (" nix-conf-path ")")
-       :files
-       [{:path (str "/etc/ssh/ssh_config.d/100-" name ".conf")
-         :action "Install root-readable loopback SSH drop-in for `nix-daemon` (absolute key paths only)"
-         :snippet (render-template "ssh-builder.conf.in" vars)}
-        {:path "/etc/nix/machines"
-         :action "Register the OrbStack `aarch64-linux` builder without `kvm`"
-         :snippet (render-template "nix-machines.in" vars)}
-        {:path nix-conf-path
-         :action "Enable distributed builds and builder cache substitution"
-         :snippet (render-template "vanilla-macos-nix.conf.in" vars)}]
-       :notes ["Inside the OrbStack NixOS VM, apply `nixosModules.orbstack-nspawn-host` with `--impure` so `/etc/nixos/orbstack-defaults.nix` is imported."]
-       :commands [(str "orbctl create nixos " name " --arch arm64")
-                  (str "nix store info --store ssh-ng://" ssh_user "@" name " --json")
-                  "nix-nspawnery verify"]})))
+      (let [daemon-service (if (= :vanilla-macos-determinate config-manager)
+                             "system/systems.determinate.nix-daemon"
+                             "system/org.nixos.nix-daemon")]
+        {:title (str "OrbStack NixOS VM + vanilla macOS (" nix-conf-path ")")
+         :files
+         [{:path (str "/etc/ssh/ssh_config.d/100-" name ".conf")
+           :action "Install root-readable loopback SSH drop-in for `nix-daemon` (absolute key paths only)"
+           :snippet (render-template "ssh-builder.conf.in" vars)}
+          {:path "/etc/nix/machines"
+           :action "Register the OrbStack `aarch64-linux` builder without `kvm`"
+           :snippet (render-template "nix-machines.in" vars)}
+          {:path nix-conf-path
+           :action "Enable distributed builds and builder cache substitution"
+           :snippet (render-template "vanilla-macos-nix.conf.in" vars)}
+          {:path "orbstack-vm.nix (guest NixOS VM)"
+           :action "Import `nix-nspawnery.nixosModules.orbstack-nspawn-host` inside the OrbStack NixOS VM (rebuild with `--impure`)"
+           :snippet (render-template "orbstack-vm.nix.in" vars)}]
+         :notes ["Inside the OrbStack NixOS VM, apply `nixosModules.orbstack-nspawn-host` with `--impure` so `/etc/nixos/orbstack-defaults.nix` is imported (on OrbStack `v2.3.0+`, you can also pass `--config` directly to `orbctl create`)."]
+         :commands [(str "orbctl create nixos " name " --arch arm64")
+                    (str "sudo launchctl kickstart -k " daemon-service)
+                    (str "nix store info --store ssh-ng://" ssh_user "@" name " --json")
+                    "nix-nspawnery verify"]}))))
 
 (defn- render-nix-darwin-linux-builder-plan
   [_cfg _provenance _cm]
