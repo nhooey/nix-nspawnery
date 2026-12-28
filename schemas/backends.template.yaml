@@ -1,0 +1,117 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: nix-nspawnery backend catalog
+description: Single-source backend option matrix, caveats, dispositions, and Citena evidence keys.
+type: object
+additionalProperties: false
+required:
+  - schema_version
+  - host_nspawn_caveats
+  - backends
+properties:
+  schema_version:
+    const: 1
+  host_nspawn_caveats:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - summary
+        - witness_ids
+      properties:
+        id:
+          type: string
+          minLength: 1
+        summary:
+          type: string
+          minLength: 1
+        witness_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+  backends:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - host_os
+        - config_managers
+        - disposition
+        - rank
+        - summary
+        - caveats
+        - citation_ids
+        - witness_ids
+        - plan_template
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9-]+$"
+        name:
+          type: string
+          minLength: 1
+        host_os:
+          type: array
+          minItems: 1
+          items:
+            enum:
+              - linux
+              - darwin
+        config_managers:
+          type: array
+          minItems: 1
+          items:
+            enum:
+              - nixos
+              - non-nixos-linux
+              - nix-darwin
+              - vanilla-macos-determinate
+              - vanilla-macos-upstream
+        disposition:
+          $ref: "urn:citena:schema:defs#/$defs/citena.Disposition"
+        recommendation:
+          enum:
+            - recommended
+            - alternative
+            - rejected
+        rank:
+          type: integer
+          minimum: 1
+        summary:
+          type: string
+          minLength: 1
+        empirical_timing:
+          type:
+            - string
+            - "null"
+        caveats:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+        rejection_reason:
+          type:
+            - string
+            - "null"
+        citation_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        witness_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        plan_template:
+          type: string
+          minLength: 1

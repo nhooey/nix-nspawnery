@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf 'darwin-module pure checks passed (%s)\n' "${pureChecks}"
+grep -Fx "Host orb-nixos" "${orbSshDrv}"
+grep -Fx "  HostName 127.0.0.1" "${orbSshDrv}"
+grep -Fx "  Port 32222" "${orbSshDrv}"
+grep -Fx "  User orb-nixos" "${orbSshDrv}"
+grep -Fx "  BatchMode yes" "${orbSshDrv}"
+grep -Fx "  IdentitiesOnly yes" "${orbSshDrv}"
+grep -Fx "  IdentityFile /var/root/.ssh/orbstack_ed25519" "${orbSshDrv}"
+grep -Fx "  UserKnownHostsFile /var/root/.ssh/orbstack_known_hosts" "${orbSshDrv}"
+
+grep -Fx "Host lan-builder" "${remoteSshDrv}"
+grep -Fx "  HostName builder.example.internal" "${remoteSshDrv}"
+grep -Fx "  Port 2222" "${remoteSshDrv}"
+grep -Fx "  User nixbuild" "${remoteSshDrv}"
+touch "${out}"

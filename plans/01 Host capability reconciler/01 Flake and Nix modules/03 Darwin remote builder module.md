@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - flake-scaffold-and-dev-partition
 touches:
@@ -8,6 +8,7 @@ touches:
   - nix/modules/darwin.nix
   - nix/modules/templates/ssh-builder.conf
   - dev/checks/darwin-module.nix
+  - tools/check-darwin-module
 ---
 
 # Darwin remote builder module

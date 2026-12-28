@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - backend-catalog-and-citena-manifests
 touches:
@@ -8,7 +8,9 @@ touches:
   - tests.edn
   - .cljfmt.edn
   - .clj-kondo/config.edn
+  - .clj-kondo/hooks/citena/result.clj
   - resources/nix-nspawnery/defaults.yaml
+  - resources/nix-nspawnery/templates/
   - src/nix_nspawnery/defaults.clj
   - src/nix_nspawnery/catalog.clj
   - src/nix_nspawnery/reconcile.clj

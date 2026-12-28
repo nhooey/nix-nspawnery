@@ -1,0 +1,31 @@
+{:paths ["src" "resources" "citena"]
+
+ :deps
+ {babashka/fs {:mvn/version "0.5.35"}
+  cheshire/cheshire {:mvn/version "6.2.1"}
+  dev.weavejester/medley {:mvn/version "1.10.0"}
+  io.github.nhooey/citena
+  {:git/url "https://github.com/nhooey/citena.git"
+   :git/sha "d2338a7a8a8a4b3d4de17da1535b34ef83f3ed89"}
+  metosin/malli {:mvn/version "0.20.4"}
+  org.babashka/cli {:mvn/version "0.12.92"}
+  org.clojure/clojure {:mvn/version "1.12.8"}}
+
+ ;; Local multi-repo REPL override (in ~/.clojure/deps.edn or -Sdeps):
+ ;; :aliases {:local-citena {:override-deps {io.github.nhooey/citena {:local/root "../citena"}}}}
+ :aliases
+ {:dev
+  {:extra-deps
+   {cider/cider-nrepl {:mvn/version "0.65.1"}
+    com.bhauman/rebel-readline {:mvn/version "0.1.11"}
+    nrepl/nrepl {:mvn/version "1.8.0"}}
+   ;; Override `:test`'s Kaocha `:main-opts` when combined as `-M:test:dev`.
+   :main-opts []}
+
+  :test
+  {:extra-paths ["test"]
+   :extra-deps
+   {lambdaisland/kaocha {:mvn/version "1.91.1392"}
+    lambdaisland/kaocha-junit-xml {:mvn/version "1.17.101"}
+    org.clojure/test.check {:mvn/version "1.1.3"}}
+   :main-opts ["-m" "kaocha.runner"]}}}

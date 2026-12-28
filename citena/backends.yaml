@@ -1,0 +1,243 @@
+schema_version: 1
+host_nspawn_caveats:
+  - id: dual-stack-nft-bridge
+    summary: "NixOS container tests populate both IPv4 (`192.168.<vlan>.<n>`) and IPv6 (`2001:db8:<vlan>::<n>`) in `/etc/hosts`; asymmetric `nft bridge` drop rules must match `ether type { ip, ip6 }` to prevent silent IPv6 failover."
+    witness_ids:
+      - w-exp-sandbox-chaos-smoke
+  - id: bridge-netfilter-forward
+    summary: "When `CONFIG_BRIDGE_NETFILTER=y` (`net.bridge.bridge-nf-call-iptables = 1`) and `networking.firewall.filterForward = true` under `nftables`, bridged L2 frames traverse the `inet` `forward` hook and require `iifname \"<bridge>\" oifname \"<bridge>\" accept` in `networking.firewall.extraForwardRules`."
+    witness_ids:
+      - w-exp-host-nspawn-chaos
+  - id: run-nspawn-veth-ifnamsiz
+    summary: "`run-nspawn` names host veths `<container>-<intf>` and truncates names longer than 15 characters (`IFNAMSIZ`) to `<prefix8>-<sha256[:6]>`; keep container names `<= 10` characters for predictable `<name>-eth1` handles."
+    witness_ids:
+      - w-nixpkgs-run-nspawn
+  - id: host-nspawn-rootfs-template
+    summary: "Host-level `systemd-nspawn --boot --ephemeral` templates must live on `btrfs` (`/var/tmp`, not `tmpfs`) for reflinks, include `usr/bin`, `etc/os-release`, and `sbin/init -> <toplevel>/init`, pass `--console=pipe` and `--private-users=no`, pass `--setenv=PATH=/run/current-system/sw/bin:/usr/bin:/bin` to `systemd-run -M`, and run `chattr -i -R` before `rm -rf` (`/var/empty` is immutable)."
+    witness_ids:
+      - w-exp-host-nspawn-chaos
+  - id: host-nspawn-dev-net-tun
+    summary: "Passing `/dev/net/tun` into host-level `systemd-nspawn` requires `--bind=/dev/net/tun --property=\"DeviceAllow=/dev/net/tun rwm\" --capability=CAP_NET_ADMIN`."
+    witness_ids:
+      - w-exp-host-nspawn-tun
+backends:
+  - id: local-nixos
+    name: Local NixOS host
+    host_os:
+      - linux
+    config_managers:
+      - nixos
+    disposition: included
+    recommendation: recommended
+    rank: 1
+    summary: "Import `nixosModules.default` (`nix-nspawnery.host.enable = true`) directly into your NixOS configuration for native sandboxed `systemd-nspawn` container tests."
+    empirical_timing: "~5s sandboxed 2-container chaos smoke test"
+    caveats:
+      - "Requires `boot.enableContainers = true`, `auto-allocate-uids = true`, `use-cgroups = true`, `extra-system-features = [ \"uid-range\" \"devnet\" ]`, and `extra-sandbox-paths = [ \"/dev/net\" ]`."
+      - "Opt-in `nix-nspawnery.host.hostBridge.enable = true` adds `CONFIG_BRIDGE_NETFILTER`-safe `extraForwardRules` only when `networking.nftables.enable && networking.firewall.filterForward`."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-run-nix
+      - nixpkgs-run-nspawn
+    witness_ids:
+      - w-nixpkgs-run-nix
+      - w-nixpkgs-run-nspawn
+      - w-exp-sandbox-chaos-smoke
+    plan_template: local-nixos
+  - id: local-linux
+    name: Local non-NixOS Linux host
+    host_os:
+      - linux
+    config_managers:
+      - non-nixos-linux
+    disposition: included
+    recommendation: recommended
+    rank: 2
+    summary: "Configure `/etc/nix/nix.conf` (or `/etc/nix/nix.custom.conf` on Determinate Nix), restart `nix-daemon`, and verify cgroups v2, `nftables`, and `sch_netem`."
+    empirical_timing: "~5s sandboxed 2-container chaos smoke test"
+    caveats:
+      - "Requires cgroups v2 (`cgroup2fs` exposing `cpuset cpu io memory pids`), `systemd-nspawn`, `nf_tables`, and `sch_netem` kernel support."
+      - "Restarting `nix-daemon` via `systemctl restart nix-daemon` is required after editing `/etc/nix/nix.conf`."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-run-nix
+      - nixpkgs-run-nspawn
+    witness_ids:
+      - w-nixpkgs-run-nix
+      - w-nixpkgs-run-nspawn
+      - w-exp-sandbox-chaos-smoke
+    plan_template: local-linux
+  - id: orbstack-nixos
+    name: OrbStack NixOS VM
+    host_os:
+      - darwin
+    config_managers:
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: included
+    recommendation: recommended
+    rank: 1
+    summary: "Native Apple Silicon `aarch64-linux` OrbStack NixOS VM wired over loopback SSH (`127.0.0.1:32222`, `ssh-ng`) with zero KVM needed for `containers.<name>`."
+    empirical_timing: "5.00s–6.34s sandboxed chaos smoke test; 12ms host nspawn boot"
+    caveats:
+      - "Commercial desktop app (free personal tier)."
+      - "No `/dev/kvm` on Apple Silicon (cannot run QEMU `nodes.<name>`; omit `kvm` from `nix.buildMachines` and strip `kvm` inside the guest via `nixosModules.orbstack-nspawn-host`)."
+      - "OrbStack kernel sets `CONFIG_BRIDGE_NETFILTER=y`; host bridge isolation needs intra-bridge `networking.firewall.extraForwardRules`."
+      - "Always check `orbctl status` and `orbctl list --format json` before probing SSH so stopped VMs are not woken."
+    rejection_reason: null
+    citation_ids:
+      - orbstack-nested-virt
+      - nixpkgs-run-nix
+      - nix-darwin-default-nix
+    witness_ids:
+      - w-orbstack-nested-virt
+      - w-nixpkgs-run-nix
+      - w-nix-darwin-default-nix
+      - w-exp-sandbox-chaos-smoke
+      - w-exp-host-nspawn-chaos
+    plan_template: orbstack-nixos
+  - id: remote-linux-builder
+    name: Remote Linux NixOS builder
+    host_os:
+      - darwin
+      - linux
+    config_managers:
+      - nixos
+      - non-nixos-linux
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: included
+    recommendation: alternative
+    rank: 2
+    summary: "Delegate Linux container builds over SSH (`ssh-ng`) to an existing LAN or Tailscale Linux host running `nixosModules.default`."
+    empirical_timing: "5s + network RTT for closure uploads"
+    caveats:
+      - "Requires an external always-on Linux machine and passwordless `BatchMode=yes` SSH key access for `nix-daemon` (`root`)."
+      - "Set `nix.settings.builders-use-substitutes = true` so the builder fetches closures from caches directly instead of uploading over SSH."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-run-nix
+      - nix-darwin-default-nix
+    witness_ids:
+      - w-nixpkgs-run-nix
+      - w-nix-darwin-default-nix
+    plan_template: remote-linux-builder
+  - id: nix-darwin-linux-builder
+    name: nix-darwin built-in linux-builder
+    host_os:
+      - darwin
+    config_managers:
+      - nix-darwin
+    disposition: included
+    recommendation: alternative
+    rank: 3
+    summary: "Open-source built-in `nix.linux-builder` VM managed by `nix-darwin` with explicit `supportedFeatures` and guest `use-cgroups = true` override."
+    empirical_timing: "Slower cold boot and higher RAM/disk footprint than OrbStack"
+    caveats:
+      - "Upstream `nixos/modules/profiles/nix-builder.nix` already enables `auto-allocate-uids`, `cgroups` experimental feature, `uid-range`, `devnet`, and `/dev/net`, but omits `use-cgroups = true`."
+      - "Upstream `nix-darwin` `nix.linux-builder.supportedFeatures` defaults to `[ \"kvm\" \"benchmark\" \"big-parallel\" ]`, so users must add `nixos-test`, `uid-range`, and `devnet` explicitly."
+      - "Heavier RAM/disk footprint and slower virtualization I/O than OrbStack."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-nix-builder
+      - nix-darwin-linux-builder
+      - nix-darwin-default-nix
+    witness_ids:
+      - w-nixpkgs-nix-builder-profile
+      - w-nix-darwin-linux-builder
+      - w-nix-darwin-default-nix
+    plan_template: nix-darwin-linux-builder
+  - id: lima-nixos
+    name: Lima NixOS VM
+    host_os:
+      - darwin
+    config_managers:
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: included
+    recommendation: alternative
+    rank: 4
+    summary: "Open-source Apple Virtualization (`vz`) Linux VM provisioned with NixOS and wired into `/etc/nix/machines`."
+    empirical_timing: null
+    caveats:
+      - "Requires manual NixOS guest image provisioning and SSH configuration in `/etc/nix/machines`."
+      - "Kernel `sch_netem` module availability and VirtioFS locking behavior vary by guest kernel image."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-run-nix
+    witness_ids:
+      - w-nixpkgs-run-nix
+    plan_template: lima-nixos
+  - id: utm-nixos
+    name: UTM NixOS VM
+    host_os:
+      - darwin
+    config_managers:
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: included
+    recommendation: alternative
+    rank: 5
+    summary: "Open-source Apple Virtualization (`vz`) or QEMU GUI VM running NixOS and exposed over SSH as a remote Nix builder."
+    empirical_timing: null
+    caveats:
+      - "Requires manual NixOS VM installation, networking setup, and `/etc/nix/machines` wiring."
+      - "Heavier lifecycle management compared to headless `orbctl` or `nix.linux-builder`."
+    rejection_reason: null
+    citation_ids:
+      - nixpkgs-run-nix
+    witness_ids:
+      - w-nixpkgs-run-nix
+    plan_template: utm-nixos
+  - id: docker-desktop
+    name: Docker Desktop
+    host_os:
+      - darwin
+      - linux
+    config_managers:
+      - nixos
+      - non-nixos-linux
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: rejected
+    recommendation: rejected
+    rank: 98
+    summary: "Rejected: Docker Desktop does not expose a NixOS `nix-daemon` with `uid-range`/`devnet` and `systemd-nspawn` sandbox support."
+    empirical_timing: null
+    caveats:
+      - "OCI container runtimes isolate processes without exposing a `systemd-nspawn`-capable Nix builder daemon."
+    rejection_reason: "Does not provide a Nix daemon supporting `auto-allocate-uids`, `use-cgroups`, `uid-range`, `devnet`, and nested `systemd-nspawn` inside the Nix build sandbox."
+    citation_ids:
+      - nixpkgs-run-nix
+    witness_ids:
+      - w-nixpkgs-run-nix
+    plan_template: rejected
+  - id: podman-machine
+    name: Podman Machine
+    host_os:
+      - darwin
+      - linux
+    config_managers:
+      - nixos
+      - non-nixos-linux
+      - nix-darwin
+      - vanilla-macos-determinate
+      - vanilla-macos-upstream
+    disposition: rejected
+    recommendation: rejected
+    rank: 99
+    summary: "Rejected: Podman Machine targets OCI containers rather than exposing a `systemd-nspawn`-ready Nix remote builder daemon."
+    empirical_timing: null
+    caveats:
+      - "Fedora CoreOS Podman VMs do not ship a configured `nix-daemon` with `uid-range`/`devnet` and `systemd-nspawn` NixOS test prerequisites."
+    rejection_reason: "Does not expose a Nix daemon with `uid-range`, `devnet`, and `systemd-nspawn` sandbox support required by `pkgs.testers.runNixOSTest` `containers.<name>`."
+    citation_ids:
+      - nixpkgs-run-nix
+    witness_ids:
+      - w-nixpkgs-run-nix
+    plan_template: rejected

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 3-state upstream workaround canary for document-skills markdown-sentence-per-line:
+#   0 = still-broken (still flags GFM alert marker lines)
+#   1 = fixed (retire tools/markdown-sentence-per-line-check.clj)
+#   2 = inconclusive
+
+fixture="${1:-test/fixtures/markdown/gfm-alert-canary.md}"
+set +e
+output="$(markdown-sentence-per-line "${fixture}" 2>&1)"
+status=$?
+set -e
+
+if [ "${status}" -eq 1 ] && printf '%s\n' "${output}" | grep -q ":3: ends mid-sentence"; then
+  printf 'still-broken: markdown-sentence-per-line still flags GFM alert markers\n'
+  if [ -n "${out:-}" ]; then
+    touch "${out}"
+  fi
+  exit 0
+elif [ "${status}" -eq 0 ]; then
+  printf 'fixed: markdown-sentence-per-line accepts GFM alert markers; retire workaround wrapper\n' >&2
+  exit 1
+else
+  printf 'inconclusive: exit=%d output=%s\n' "${status}" "${output}" >&2
+  exit 2
+fi

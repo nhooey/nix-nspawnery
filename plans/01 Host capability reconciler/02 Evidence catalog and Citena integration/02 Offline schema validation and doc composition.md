@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - backend-catalog-and-citena-manifests
   - pure-core-model-and-shipped-defaults
@@ -9,6 +9,7 @@ touches:
   - schemas/backends.schema.json
   - README.md
   - tools/compose-readme
+  - tools/check-citena-catalog
   - src/nix_nspawnery/compose.clj
 ---
 

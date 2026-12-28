@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - thin-effectful-host-probes-and-verify-runner
   - offline-schema-validation-and-doc-composition
@@ -7,9 +7,13 @@ touches:
   - flake.nix
   - dev/flake-module.nix
   - resources/nix-nspawnery/VERSION
+  - resources/META-INF/native-image/io.github.nhooey/nix-nspawnery/resource-config.json
   - tools/check-clj-kondo
   - tools/check-tests
   - tools/check-conformance-cli
+  - tools/stage-leyden-jar
+  - tools/build-leyden
+  - tools/leyden-wrapper.sh.in
   - tools/update-deps
 ---
 

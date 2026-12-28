@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - flake-and-nix-modules-goal
   - evidence-catalog-and-citena-integration-goal

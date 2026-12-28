@@ -1,0 +1,18 @@
+{
+  nix = {
+    distributedBuilds = true;
+    settings.builders-use-substitutes = true;
+    buildMachines = [
+      {
+        hostName = "@hostName@";
+        protocol = "ssh-ng";
+        sshUser = "@sshUser@";
+        sshKey = "@sshKey@";
+        systems = [ @systemsNix@ ];
+        maxJobs = @maxJobs@;
+        speedFactor = @speedFactor@;
+        supportedFeatures = [ @featuresNix@ ];
+      }
+    ];
+  };
+}

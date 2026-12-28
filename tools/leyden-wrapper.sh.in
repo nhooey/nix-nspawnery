@@ -1,0 +1,14 @@
+#!@runtimeShell@
+exec "@pinnedJdk@/bin/java" \
+  -XX:+UseSerialGC \
+  -Xms256m \
+  -Xmx256m \
+  -XX:-UseCompressedOops \
+  -XX:+UseCompactObjectHeaders \
+  -XX:ActiveProcessorCount=1 \
+  -XX:-AOTClassLinking \
+  -XX:+DisableAttachMechanism \
+  -XX:-UsePerfData \
+  -XX:AOTCache="@aotCache@" \
+  -XX:AOTMode=on \
+  -jar "@jarPath@" "$@"

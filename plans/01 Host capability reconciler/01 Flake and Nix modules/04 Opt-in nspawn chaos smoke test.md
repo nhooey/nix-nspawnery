@@ -1,11 +1,12 @@
 ---
-state: approved
+state: implemented
 needs:
   - flake-scaffold-and-dev-partition
 touches:
   - flake.nix
   - nix/tests/nspawn-chaos-smoke.nix
   - tests/nspawn/chaos_smoke.py
+  - ruff.toml
 ---
 
 # Opt-in nspawn chaos smoke test

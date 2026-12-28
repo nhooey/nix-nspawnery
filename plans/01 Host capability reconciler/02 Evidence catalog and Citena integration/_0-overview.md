@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - backend-catalog-and-citena-manifests
   - offline-schema-validation-and-doc-composition

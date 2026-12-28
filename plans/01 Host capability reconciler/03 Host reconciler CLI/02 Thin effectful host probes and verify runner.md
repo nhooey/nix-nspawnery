@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implemented
 needs:
   - pure-core-model-and-shipped-defaults
   - opt-in-nspawn-chaos-smoke-test

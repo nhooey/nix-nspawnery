@@ -1,0 +1,13 @@
+{
+  imports = [ inputs.nix-nspawnery.nixosModules.orbstack-nspawn-host ];
+
+  # Note: inside the OrbStack VM run `nixos-rebuild switch --impure --flake ...`
+  # so `orbstack-nspawn-host` imports `/etc/nixos/orbstack-defaults.nix` rather
+  # than the pure-eval `lxc-container.nix` fallback.
+  nix-nspawnery.host = {
+    enable = true;
+    cores = @cores@;
+    maxJobs = @maxJobs@;
+    trustedUsers = [ "root" "@wheel" "@sshUser@" ];
+  };
+}

@@ -1,0 +1,125 @@
+{
+  "$defs" : {
+    "citena.Disposition" : {
+      "enum" : [ "included", "omitted", "rejected", "superseded" ],
+      "type" : "string"
+    }
+  },
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties" : false,
+  "description" : "Single-source backend option matrix, caveats, dispositions, and Citena evidence keys.",
+  "properties" : {
+    "backends" : {
+      "items" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "caveats" : {
+            "items" : {
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "citation_ids" : {
+            "items" : {
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "config_managers" : {
+            "items" : {
+              "enum" : [ "nixos", "non-nixos-linux", "nix-darwin", "vanilla-macos-determinate", "vanilla-macos-upstream" ]
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "disposition" : {
+            "$ref" : "#/$defs/citena.Disposition"
+          },
+          "empirical_timing" : {
+            "type" : [ "string", "null" ]
+          },
+          "host_os" : {
+            "items" : {
+              "enum" : [ "linux", "darwin" ]
+            },
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "id" : {
+            "pattern" : "^[a-z0-9-]+$",
+            "type" : "string"
+          },
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "plan_template" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "rank" : {
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "recommendation" : {
+            "enum" : [ "recommended", "alternative", "rejected" ]
+          },
+          "rejection_reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "summary" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "witness_ids" : {
+            "items" : {
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "id", "name", "host_os", "config_managers", "disposition", "rank", "summary", "caveats", "citation_ids", "witness_ids", "plan_template" ],
+        "type" : "object"
+      },
+      "minItems" : 1,
+      "type" : "array"
+    },
+    "host_nspawn_caveats" : {
+      "items" : {
+        "additionalProperties" : false,
+        "properties" : {
+          "id" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "summary" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "witness_ids" : {
+            "items" : {
+              "minLength" : 1,
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "id", "summary", "witness_ids" ],
+        "type" : "object"
+      },
+      "minItems" : 1,
+      "type" : "array"
+    },
+    "schema_version" : {
+      "const" : 1
+    }
+  },
+  "required" : [ "schema_version", "host_nspawn_caveats", "backends" ],
+  "title" : "nix-nspawnery backend catalog",
+  "type" : "object"
+}
