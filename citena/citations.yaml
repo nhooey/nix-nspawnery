@@ -87,3 +87,12 @@ citations:
       container_exact_sha256: sha256:20812b462ffd28d8df5b87527a86d653c0cd0f8f287f6c5630f1db3e70a94dfd
       container_norm_sha256: sha256:20812b462ffd28d8df5b87527a86d653c0cd0f8f287f6c5630f1db3e70a94dfd
       quote_sha256: sha256:55004258b212b9046102878473745d3e88aa776d53ceb9d69d5178c137531771
+  - source_id: orbstack-nixos-config
+    mode: cite
+    path: issue-1211-v2-3-0.md
+    span:
+      exact: Released in [v2.3.0.](https://docs.orbstack.dev/release-notes#v2-3-0)
+      match_mode: raw_markdown
+    hashes:
+      file_sha256: sha256:a15938162d35a5ce74628f2ea1757a02efaea0799d548e1425e3834edddd2860
+      quote_sha256: sha256:19d828ac07099b29cd4e6ab40d3586adfa8682ae1a84dd9ded9cfa011091deaa
