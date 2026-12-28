@@ -149,7 +149,7 @@
                                :public-only? true
                                :source-store (:source-store cat)
                                :policy-checks [ref-policy-fn artifact-policy-fn]})]
-    (if (:passed? verify-res)
+    (if (:passed verify-res)
       (result/ok verify-res)
       (result/err :catalog/verify-failed
                   (str "Catalog verification failed: " (pr-str (:failures verify-res))

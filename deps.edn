@@ -6,7 +6,7 @@
   dev.weavejester/medley {:mvn/version "1.10.0"}
   io.github.nhooey/citena
   {:git/url "https://github.com/nhooey/citena.git"
-   :git/sha "d2338a7a8a8a4b3d4de17da1535b34ef83f3ed89"}
+   :git/sha "4fb0593d0ad2e22f03eb48671d57a7555e7b40b4"}
   metosin/malli {:mvn/version "0.20.4"}
   org.babashka/cli {:mvn/version "0.12.92"}
   org.clojure/clojure {:mvn/version "1.12.8"}}
