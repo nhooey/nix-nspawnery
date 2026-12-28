@@ -22,29 +22,32 @@
 (defn- render-backend-table
   [heading backends]
   (let [header (str "### " heading "\n\n"
-                    "| Backend | Disposition | Empirical timing | Summary & caveats | Citena keys |\n"
-                    "| --- | --- | --- | --- | --- |")
+                    "| Backend | Disposition | Empirical timing | Summary |\n"
+                    "| --- | --- | --- | --- |")
         rows (map (fn [{:keys [id name disposition recommendation empirical_timing
-                               summary rejection_reason caveats citation_ids witness_ids]}]
+                               summary rejection_reason]}]
                     (let [disp (if (= "rejected" disposition)
                                  "`rejected`"
                                  (str "`" disposition "` (" (or recommendation "alternative") ")"))
                           timing (or empirical_timing "—")
-                          all-caveats (string/join " " caveats)
                           detail (if (= "rejected" disposition)
-                                   (str (or rejection_reason summary)
-                                        (when (seq caveats) (str " Caveats: " all-caveats)))
-                                   (str summary " Caveats: " all-caveats))
-                          keys-str (string/join ", "
-                                                (map #(str "`" % "`")
-                                                     (sort (concat citation_ids witness_ids))))]
+                                   (or rejection_reason summary)
+                                   summary)]
                       (str "| `" id "` (" (escape-cell name) ") | "
                            disp " | "
                            (escape-cell timing) " | "
-                           (escape-cell detail) " | "
-                           keys-str " |")))
-                  backends)]
-    (string/join "\n" (cons header rows))))
+                           (escape-cell detail) " |")))
+                  backends)
+        caveat-bullets
+        (keep (fn [{:keys [id caveats]}]
+                (when (seq caveats)
+                  (str "- **`" id "`:** " (string/join " " caveats))))
+              backends)]
+    (string/join
+     "\n\n"
+     (cond-> [(string/join "\n" (cons header rows))]
+       (seq caveat-bullets)
+       (conj (str "**Caveats:**\n\n" (string/join "\n" caveat-bullets)))))))
 
 (defn- render-caveats-list
   [caveats]
@@ -67,8 +70,10 @@
                                      (str "Upstream source [" source-id "](" url ").")
                                      (str "Sanitized empirical `" (name (:kind witness)) "` baseline (`"
                                           (:experiment_id witness) "`).")))))))]
-    (str "### Anchored sources and witnesses\n\n"
-         (string/join "\n" entries))))
+    (str "<details>\n"
+         "<summary><b>Anchored sources and Citena witnesses</b></summary>\n\n"
+         (string/join "\n" entries)
+         "\n\n</details>")))
 
 (defn render-backend-matrix-markdown
   "Renders the deterministic single-source Markdown section injected into
