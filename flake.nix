@@ -30,6 +30,11 @@
         devshell.follows = "";
       };
     };
+
+    hextra = {
+      url = "github:imfing/hextra";
+      flake = false;
+    };
   };
 
   outputs =
@@ -40,6 +45,7 @@
       systems,
       citena,
       clj-nix,
+      hextra,
     }@inputs:
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = import systems;
@@ -128,6 +134,31 @@
             meta.mainProgram = "nix-nspawnery";
           } (builtins.readFile ./tools/build-leyden);
 
+          pagesSrc = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./README.md
+              ./site
+              ./tools/build-pages
+            ];
+          };
+
+          pages =
+            pkgs.runCommand "nix-nspawnery-pages-${appVersion}"
+              {
+                src = pagesSrc;
+                nativeBuildInputs = [ pkgs.hugo ];
+              }
+              ''
+                mkdir -p "$TMPDIR/themes"
+                ln -s "${hextra}" "$TMPDIR/themes/hextra"
+                bash "${pagesSrc}/tools/build-pages" \
+                  --source "${pagesSrc}" \
+                  --config "${pagesSrc}/site/hugo.yaml" \
+                  --themes-dir "$TMPDIR/themes" \
+                  --out "$out"
+              '';
+
           supportsGraal = !(pkgs.stdenv.hostPlatform.isDarwin && pkgs.stdenv.hostPlatform.isx86_64);
 
           nix-nspawnery-graal = clj-nix.lib.mkCljApp {
@@ -154,6 +185,7 @@
             inherit
               nix-nspawnery-jvm
               nix-nspawnery-leyden
+              pages
               ;
             nix-nspawnery = nix-nspawnery-jvm;
             default = nix-nspawnery-jvm;

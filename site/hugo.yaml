@@ -1,0 +1,60 @@
+title: nix-nspawnery
+enableRobotsTXT: true
+theme: hextra
+cascade:
+  - target:
+      kind: home
+    type: docs
+    title: nix-nspawnery
+    toc: true
+    sidebar:
+      hide: true
+    params:
+      description: >-
+        Get any macOS, Linux, or Windows (WSL2) machine ready for fast, sandboxed systemd-nspawn NixOS container integration tests in ~5 seconds.
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+  highlight:
+    noClasses: false
+menu:
+  main:
+    - name: Coding Agent
+      url: "#using-with-a-coding-agent"
+      weight: 1
+    - name: Quick Start
+      url: "#quick-start"
+      weight: 2
+    - name: macOS Backends
+      url: "#comparing-viable-macos-backends"
+      weight: 3
+    - name: Modules
+      url: "#using-the-nix-modules"
+      weight: 4
+    - name: GitHub
+      weight: 5
+      url: https://github.com/nhooey/nix-nspawnery
+      params:
+        icon: github
+params:
+  search:
+    enable: false
+  images:
+    - og-card.png
+  navbar:
+    displayTitle: true
+    displayLogo: true
+    logo:
+      path: favicon.svg
+      dark: favicon.svg
+      width: 26
+      height: 26
+    width: wide
+  page:
+    width: wide
+  theme:
+    default: system
+    displayToggle: true
+  footer:
+    displayPoweredBy: false
