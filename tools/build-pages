@@ -36,12 +36,23 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+resolve_abs() {
+  case "$1" in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s/%s\n' "${PWD}" "$1" ;;
+  esac
+}
+
+source_dir="$(resolve_abs "${source_dir}")"
+config_file="$(resolve_abs "${config_file}")"
+themes_dir="$(resolve_abs "${themes_dir}")"
+out_dir="$(resolve_abs "${out_dir}")"
 base_url="${base_url%/}/"
 
 stage_dir="$(mktemp -d)"
 trap 'rm -rf "${stage_dir}"' EXIT
 
-mkdir -p "${stage_dir}/content" "${stage_dir}/static"
+mkdir -p "${stage_dir}/content" "${stage_dir}/static" "${out_dir}"
 
 # Strip only the leading `# ...` H1 line so Hextra renders its single page H1
 # while keeping `og:title` and `<title>` populated from `site/hugo.yaml`.

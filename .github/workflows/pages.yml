@@ -47,6 +47,9 @@ jobs:
             --themes-dir _themes \
             --out _site \
             --base-url "${{ steps.pages.outputs.base_url }}/"
+      - name: Verify built Pages output
+        run: |
+          pagesPkg="${PWD}/_site" out="${RUNNER_TEMP}/pages-check.ok" ./tools/check-pages
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
