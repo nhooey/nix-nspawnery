@@ -2,6 +2,20 @@
 set -euo pipefail
 
 export HOME="${TMPDIR}/home"
-mkdir -p "${HOME}"
-clj-kondo --config-dir "${src}/.clj-kondo" --cache false --lint "${src}/src" "${src}/test"
+kondo_dir="${TMPDIR}/clj-kondo"
+mkdir -p "${HOME}" "${kondo_dir}"
+cp -rL "${src}/.clj-kondo/." "${kondo_dir}/"
+chmod -R u+w "${kondo_dir}"
+
+clj-kondo \
+  --config-dir "${kondo_dir}" \
+  --copy-configs \
+  --dependencies \
+  --skip-lint \
+  --lint "${citenaSrc}/resources"
+
+clj-kondo \
+  --config-dir "${kondo_dir}" \
+  --lint "${src}/src" "${src}/test"
+
 touch "${out}"
