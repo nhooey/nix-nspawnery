@@ -37,7 +37,7 @@ sources:
     witness:
       witness_id: w-nixpkgs-run-nix
       work_id: nixpkgs
-      kind: git_file
+      kind: vcs_file
       repo: https://github.com/NixOS/nixpkgs.git
       rev: 08188e72276848880a783b2a36619fe3766f3173
       path: nixos/lib/testing/run.nix
@@ -53,7 +53,7 @@ sources:
     witness:
       witness_id: w-nixpkgs-nix-builder-profile
       work_id: nixpkgs
-      kind: git_file
+      kind: vcs_file
       repo: https://github.com/NixOS/nixpkgs.git
       rev: 08188e72276848880a783b2a36619fe3766f3173
       path: nixos/modules/profiles/nix-builder.nix
@@ -69,7 +69,7 @@ sources:
     witness:
       witness_id: w-nixpkgs-run-nspawn
       work_id: nixpkgs
-      kind: git_file
+      kind: vcs_file
       repo: https://github.com/NixOS/nixpkgs.git
       rev: 08188e72276848880a783b2a36619fe3766f3173
       path: nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
@@ -89,7 +89,7 @@ sources:
       url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
       presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
       visibility: public
-      retrieved_at: "2026-12-28"
+      accessed_at: "2026-12-28"
   nix-darwin-default-nix:
     profile: upstream-source
     snapshot:
@@ -103,7 +103,7 @@ sources:
       url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
       presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
       visibility: public
-      retrieved_at: "2026-12-28"
+      accessed_at: "2026-12-28"
   orbstack-nested-virt:
     profile: upstream-source
     snapshot:
@@ -117,7 +117,7 @@ sources:
       url: https://docs.orbstack.dev/machines/
       presentation_url: https://docs.orbstack.dev/machines/
       visibility: public
-      retrieved_at: "2026-12-28"
+      accessed_at: "2026-12-28"
   orbstack-nixos-config:
     profile: upstream-source
     snapshot:
@@ -131,7 +131,7 @@ sources:
       url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
       presentation_url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
       visibility: public
-      retrieved_at: "2026-12-28"
+      accessed_at: "2026-12-28"
   exp-sandbox-chaos-smoke:
     witness:
       witness_id: w-exp-sandbox-chaos-smoke

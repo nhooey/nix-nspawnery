@@ -22,14 +22,6 @@
       inherit (toolchain) pinnedJdk pinnedClojure;
       cljPkgs = pkgs.extend inputs.clj-nix.overlays.default;
       sentencePerLine = inputs.document-skills.packages.${system}.markdown-sentence-per-line;
-      sentencePerLineCheck = pkgs.writeShellApplication {
-        name = "nix-nspawnery-markdown-sentence-per-line";
-        runtimeInputs = [
-          pkgs.babashka
-          sentencePerLine
-        ];
-        text = ''exec bb ${../tools/markdown-sentence-per-line-check.clj} "$@"'';
-      };
 
       depsCache = cljPkgs.mk-deps-cache {
         clojure = pinnedClojure;
@@ -105,7 +97,7 @@
             ;
           citenaPkg = inputs.citena.packages.${system}.citena;
           citenaSchemas = inputs.citena.packages.${system}.schemas;
-          sentencePerLineBin = lib.getExe sentencePerLineCheck;
+          sentencePerLineBin = lib.getExe sentencePerLine;
           src = cljSrc;
         };
 
@@ -147,14 +139,6 @@
           src = pythonSrc;
           nativeBuildInputs = [ pkgs.python3 ];
         } (builtins.readFile ../tools/check-python-tests);
-
-        sentence-per-line-canary = pkgs.runCommand "nix-nspawnery-sentence-per-line-canary" {
-          fixture = ../test/fixtures/markdown/gfm-alert-canary.md;
-          nativeBuildInputs = [
-            sentencePerLine
-            pkgs.gnugrep
-          ];
-        } ''bash ${../tools/check-sentence-per-line-canary} "$fixture"'';
 
         tests = pkgs.runCommand "nix-nspawnery-tests" {
           inherit depsCache;
@@ -278,7 +262,7 @@
         settings = {
           global.excludes = [ "citena/snapshots/**" ];
           formatter.markdown-sentence-per-line = {
-            command = lib.getExe sentencePerLineCheck;
+            command = lib.getExe sentencePerLine;
             includes = [ "*.md" ];
           };
         };
