@@ -110,6 +110,7 @@
         };
 
         clj-kondo = pkgs.runCommand "nix-nspawnery-clj-kondo" {
+          citenaSrc = inputs.citena;
           src = cljSrc;
           nativeBuildInputs = [ pkgs.clj-kondo ];
         } (builtins.readFile ../tools/check-clj-kondo);
@@ -163,6 +164,12 @@
             pinnedJdk
           ];
         } (builtins.readFile ../tools/check-tests);
+      }
+      // lib.optionalAttrs (self.packages.${system} ? nix-nspawnery-graal) {
+        conformance-graal = mkConformanceCheck {
+          name = "graal";
+          pkg = self.packages.${system}.nix-nspawnery-graal;
+        };
       };
 
       devshells.default = {
@@ -225,7 +232,7 @@
           }
           {
             category = "dev";
-            command = "clj-kondo --lint src test";
+            command = ''clj-kondo --copy-configs --dependencies --skip-lint --lint "$(clojure -Spath)" && clj-kondo --lint src test'';
             help = "Lint Clojure source and test namespaces";
             name = "lint";
           }
@@ -269,7 +276,7 @@
           yamlfmt.enable = true;
         };
         settings = {
-          global.excludes = [ "catalog/snapshots/**" ];
+          global.excludes = [ "citena/snapshots/**" ];
           formatter.markdown-sentence-per-line = {
             command = lib.getExe sentencePerLineCheck;
             includes = [ "*.md" ];

@@ -179,6 +179,7 @@
               )
             ];
           };
+          defaultCli = if supportsGraal then nix-nspawnery-graal else nix-nspawnery-leyden;
         in
         {
           packages = {
@@ -187,8 +188,8 @@
               nix-nspawnery-leyden
               pages
               ;
-            nix-nspawnery = nix-nspawnery-jvm;
-            default = nix-nspawnery-jvm;
+            nix-nspawnery = defaultCli;
+            default = defaultCli;
           }
           // lib.optionalAttrs supportsGraal {
             inherit nix-nspawnery-graal;

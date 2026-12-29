@@ -344,7 +344,7 @@ A Linux or macOS development host is ready when all four host-agnostic prerequis
 
 ## Flake exports
 
-- **`packages.<system>.default`:** `nix-nspawnery` CLI (`nix-nspawnery-jvm`, with optional `nix-nspawnery-leyden` and `nix-nspawnery-graal` variants).
+- **`packages.<system>.default`:** `nix-nspawnery` CLI (native `nix-nspawnery-graal` where supported, falling back to `nix-nspawnery-leyden`, with `nix-nspawnery-jvm` also exported).
 - **`nixosModules.default` (`nixosModules.nspawn-host`):** configures `nix-nspawnery.host.*` (`boot.enableContainers`, Nix sandbox settings, optional non-KVM `system-features` stripping, and optional `nftables`-safe host bridge forwarding).
 - **`nixosModules.orbstack-nspawn-host`:** pure-eval OrbStack NixOS VM companion module guarding `/etc/nixos/orbstack-defaults.nix` with `lxc-container.nix` fallback.
 - **`darwinModules.default` (`darwinModules.nspawn-remote-builder`):** configures `nix-nspawnery.remoteBuilder.*` (`nix.distributedBuilds`, `nix.buildMachines`, `builders-use-substitutes`, and `/etc/ssh/ssh_config.d/100-<name>.conf` without copying private keys into `/nix/store`).
