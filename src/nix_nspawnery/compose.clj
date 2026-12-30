@@ -174,8 +174,7 @@
                                                          (inject-matrix content matrix-md)))}
                           :emit-primary? true
                           :emit-rationale? false
-                          :emit-provenance? false
-                          :require-synth? false})]
+                          :emit-provenance? false})]
     (if-let [readme (get-in built [:files "README.md"])]
       (result/ok readme)
       (result/err :compose/missing-output "citena.api/build did not emit README.md"))))
