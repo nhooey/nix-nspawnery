@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798623185,
-        "narHash": "sha256-JFUMkhRAOT2f1sGbugRrJo4yJP9tOiJ09jnFwV8vKgo=",
+        "lastModified": 1798648773,
+        "narHash": "sha256-GSiqToB3qc/8oOjOYnuywLWUWphbsqJbPPH4rK6znMo=",
         "owner": "nhooey",
         "repo": "citena",
-        "rev": "ce614aed10e5c9ef1def18646c425aa0cab19a4e",
+        "rev": "a4054af5c871000d6442b4ba79d43883e843494b",
         "type": "github"
       },
       "original": {
