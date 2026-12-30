@@ -4,9 +4,9 @@
     {
       "lib": "io.github.nhooey/citena",
       "url": "https://github.com/nhooey/citena.git",
-      "rev": "ff009e179c1f7dc1d5690456e62bdc0ec41ba146",
+      "rev": "43fd3ee835a479b66237ae2fe840727b2b9f0621",
       "git-dir": "https/github.com/nhooey/citena",
-      "hash": "sha256-UBerb+M5h0EE1OsLU1QBORfZnmBs96vga8OGKB8FwDQ="
+      "hash": "sha256-N4uVieQ7+VORxcBzDVvCV6CRwVhWFempXgdrCKEOK98="
     }
   ],
   "mvn-deps": [
