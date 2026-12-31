@@ -12,11 +12,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798648773,
-        "narHash": "sha256-GSiqToB3qc/8oOjOYnuywLWUWphbsqJbPPH4rK6znMo=",
+        "lastModified": 1798700176,
+        "narHash": "sha256-l93oLthU7MImZ6gh+YABRrWvnQlgmeF4gDPB7aC0mJ4=",
         "owner": "nhooey",
         "repo": "citena",
-        "rev": "a4054af5c871000d6442b4ba79d43883e843494b",
+        "rev": "c3f269a70cc45549c5d76893822e9b686cb916fe",
         "type": "github"
       },
       "original": {
@@ -153,11 +153,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1798585937,
-        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "lastModified": 1798271609,
+        "narHash": "sha256-RyqXT19cGiIB62mtaHsO+FqelbvC+LbF0q211xQyCxY=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
+        "rev": "08188e72276848880a783b2a36619fe3766f3173",
         "type": "github"
       },
       "original": {
