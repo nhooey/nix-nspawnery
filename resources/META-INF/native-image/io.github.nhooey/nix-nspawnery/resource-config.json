@@ -5,7 +5,7 @@
         "pattern": "^nix-nspawnery/(VERSION|defaults\\.yaml|templates/.*)$"
       },
       {
-        "pattern": "^(backends|citena|sources|citations|document|ledger)\\.yaml$"
+        "pattern": "^(backends|citena|sources|citations|ledger)\\.yaml$"
       }
     ]
   }

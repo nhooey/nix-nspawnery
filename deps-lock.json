@@ -2,9 +2,9 @@
   "git-deps": [
     {
       "git-dir": "https/github.com/nhooey/citena",
-      "hash": "sha256-JFUMkhRAOT2f1sGbugRrJo4yJP9tOiJ09jnFwV8vKgo=",
+      "hash": "sha256-GSiqToB3qc/8oOjOYnuywLWUWphbsqJbPPH4rK6znMo=",
       "lib": "io.github.nhooey/citena",
-      "rev": "ce614aed10e5c9ef1def18646c425aa0cab19a4e",
+      "rev": "a4054af5c871000d6442b4ba79d43883e843494b",
       "url": "https://github.com/nhooey/citena.git"
     }
   ],

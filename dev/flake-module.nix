@@ -61,20 +61,14 @@
         {
           name,
           pkg,
-          verifyLeydenAot ? false,
         }:
-        pkgs.runCommand "nix-nspawnery-conformance-${name}" (
-          {
-            appBin = "${pkg}/bin/nix-nspawnery";
-            nativeBuildInputs = [
-              pkgs.gnugrep
-              pkgs.jq
-            ];
-          }
-          // lib.optionalAttrs verifyLeydenAot {
-            verifyLeydenAot = "1";
-          }
-        ) (builtins.readFile ../tools/check-conformance-cli);
+        pkgs.runCommand "nix-nspawnery-conformance-${name}" {
+          appBin = "${pkg}/bin/nix-nspawnery";
+          nativeBuildInputs = [
+            pkgs.gnugrep
+            pkgs.jq
+          ];
+        } (builtins.readFile ../tools/check-conformance-cli);
     in
     {
       clojureRepl = {
@@ -89,17 +83,25 @@
 
       checks = {
         citena-catalog = import ./checks/citena-catalog.nix {
-          inherit
-            depsCache
-            pinnedClojure
-            pinnedJdk
-            pkgs
-            ;
+          inherit pkgs;
           citenaPkg = inputs.citena.packages.${system}.citena;
           citenaSchemas = inputs.citena.packages.${system}.schemas;
           sentencePerLineBin = lib.getExe sentencePerLine;
           src = cljSrc;
         };
+
+        citena-pin-parity =
+          pkgs.runCommand "nix-nspawnery-citena-pin-parity"
+            {
+              depsEdn = ../deps.edn;
+              depsLock = ../deps-lock.json;
+              flakeLock = ../flake.lock;
+              nativeBuildInputs = [ pkgs.babashka ];
+            }
+            ''
+              bb ${../tools/check-citena-pin-parity.bb} "$flakeLock" "$depsEdn" "$depsLock"
+              touch "$out"
+            '';
 
         clj-kondo = pkgs.runCommand "nix-nspawnery-clj-kondo" {
           citenaSrc = inputs.citena;
@@ -110,12 +112,6 @@
         conformance-jvm = mkConformanceCheck {
           name = "jvm";
           pkg = self.packages.${system}.nix-nspawnery-jvm;
-        };
-
-        conformance-leyden = mkConformanceCheck {
-          name = "leyden";
-          pkg = self.packages.${system}.nix-nspawnery-leyden;
-          verifyLeydenAot = true;
         };
 
         darwin-module = import ./checks/darwin-module.nix {
@@ -194,20 +190,8 @@
             help = "Build the GraalVM native-image nix-nspawnery package";
             name = "build-graal";
           }
-          {
-            category = "build";
-            command = ''nix build .#nix-nspawnery-leyden "$@"'';
-            help = "Build the JDK 25 Project Leyden AOT cache package";
-            name = "build-leyden";
-          }
 
           # dev
-          {
-            category = "dev";
-            command = ''exec "$PRJ_ROOT/tools/compose-readme" "$@"'';
-            help = "Compose README.md from the Citena backend catalog";
-            name = "compose-readme";
-          }
           {
             category = "dev";
             command = "nix fmt";
@@ -234,8 +218,8 @@
           }
           {
             category = "dev";
-            command = "nix flake update";
-            help = "Update root flake.lock inputs";
+            command = "nix flake update && nix flake update --flake ./dev";
+            help = "Update root and dev flake.lock inputs";
             name = "update-flake";
           }
 

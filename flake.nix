@@ -15,10 +15,10 @@
 
     citena = {
       url = "github:nhooey/citena";
+      # Keep citena's own nixpkgs and clj-nix locks so citena-graal reuses
+      # binary-cache hits rather than rebuilding native-image on root lock drift.
       inputs = {
-        clj-nix.follows = "clj-nix";
         flake-parts.follows = "flake-parts";
-        nixpkgs.follows = "nixpkgs";
         systems.follows = "systems";
       };
     };
@@ -122,18 +122,6 @@
             ];
           };
 
-          nix-nspawnery-leyden-jar = pkgs.runCommand "nix-nspawnery-leyden-jar-${appVersion}" {
-            appJvm = nix-nspawnery-jvm;
-          } (builtins.readFile ./tools/stage-leyden-jar);
-
-          nix-nspawnery-leyden = pkgs.runCommand "nix-nspawnery-leyden-${appVersion}" {
-            appLeydenJar = nix-nspawnery-leyden-jar;
-            pinnedJdk = toolchain.pinnedJdk;
-            runtimeShell = pkgs.runtimeShell;
-            wrapperTemplate = ./tools/leyden-wrapper.sh.in;
-            meta.mainProgram = "nix-nspawnery";
-          } (builtins.readFile ./tools/build-leyden);
-
           pagesSrc = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
@@ -179,13 +167,12 @@
               )
             ];
           };
-          defaultCli = if supportsGraal then nix-nspawnery-graal else nix-nspawnery-leyden;
+          defaultCli = if supportsGraal then nix-nspawnery-graal else nix-nspawnery-jvm;
         in
         {
           packages = {
             inherit
               nix-nspawnery-jvm
-              nix-nspawnery-leyden
               pages
               ;
             nix-nspawnery = defaultCli;

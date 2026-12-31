@@ -90,8 +90,4 @@ if [ -n "$(ls -A "${XDG_CONFIG_HOME}")" ]; then
   exit 1
 fi
 
-if [ -n "${verifyLeydenAot:-}" ]; then
-  grep -q -- "-XX:AOTMode=on" "${appBin}"
-fi
-
 touch "${out}"
