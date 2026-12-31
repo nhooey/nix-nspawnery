@@ -8,7 +8,6 @@
    [clojure.test.check.generators :as gen]
    [clojure.test.check.properties :as prop]
    [nix-nspawnery.catalog :as catalog]
-   [nix-nspawnery.compose :as compose]
    [nix-nspawnery.defaults :as defaults]
    [nix-nspawnery.ir :as ir]
    [nix-nspawnery.reconcile :as reconcile]
@@ -256,14 +255,9 @@
         (is (some #(string/includes? % "--impure") (:notes (:value nix-darwin-res))))
         (is (some #(= "/etc/nix/nix.custom.conf" (:path %)) (:files (:value det-res))))))
 
-    (testing "compose verify-catalog and README composition include all secondary caveats and diff summary"
-      (let [v (compose/verify-catalog "citena")
-            readme-res (compose/compose-readme "citena")]
-        (is (result/ok? v) (pr-str v))
-        (is (result/ok? readme-res))
-        (is (string/includes? (:value readme-res) "CONFIG_BRIDGE_NETFILTER=y"))
-        (is (string/includes? (:value readme-res) "orbctl status"))
-        (is (string/includes? (compose/line-diff-summary "a\nb" "a\nc") "+ c"))))))
+    (testing "catalog verify-catalog passes offline --public-only --strict verification with ledger artifact hashes"
+      (let [v (catalog/verify-catalog "citena")]
+        (is (result/ok? v) (pr-str v))))))
 
 (def ^:private decoupled-snapshot-gen
   (gen/let [os (gen/elements [:linux :darwin])

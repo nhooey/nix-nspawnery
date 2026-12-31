@@ -4,6 +4,7 @@
   (:require
    [babashka.fs :as bfs]
    [citena.api :as citena-api]
+   [citena.hash :as chash]
    [citena.privacy :as privacy]
    [citena.result :as result]
    [citena.shell.fs :as citena-fs]
@@ -170,7 +171,6 @@
           (let [raw-files (cond-> {}
                             (some? (read-res "sources.yaml")) (assoc "sources.yaml" (read-res "sources.yaml"))
                             (some? (read-res "citations.yaml")) (assoc "citations.yaml" (read-res "citations.yaml"))
-                            (some? (read-res "document.yaml")) (assoc "document.yaml" (read-res "document.yaml"))
                             (some? (read-res "ledger.yaml")) (assoc "ledgers/0000.yaml" (read-res "ledger.yaml")))]
             (result/ok {:backends-yaml backends-yaml
                         :raw-project (cond-> {:raw-files raw-files}
@@ -257,3 +257,58 @@
   "Finds a backend entry by string ID in `catalog`, or returns nil."
   [catalog backend-id]
   (some #(when (= backend-id (:id %)) %) (:backends catalog)))
+
+(defn- verify-ledger-artifact-hashes
+  [catalog-dir project]
+  (let [repo-root (or (bfs/parent (bfs/absolutize (bfs/path catalog-dir)))
+                      (bfs/path "."))
+        entries (mapcat :entries (:ledgers project))
+        findings
+        (for [entry entries
+              [rel expected] (:artifact_hashes entry)
+              :let [rel-str (if (keyword? rel) (name rel) (str rel))
+                    target (bfs/path repo-root rel-str)]
+              :let [err (cond
+                          (not (bfs/exists? target))
+                          {:code :policy/missing-ledger-artifact
+                           :severity :error
+                           :message (str "Ledger entry `" (:id entry) "` artifact not found: " rel-str)
+                           :path [:ledgers (:id entry) :artifact_hashes rel-str]}
+
+                          :else
+                          (let [actual (chash/sha256-bytes (bfs/read-all-bytes target))]
+                            (when (not= expected actual)
+                              {:code :policy/ledger-artifact-hash-mismatch
+                               :severity :error
+                               :message (str "Ledger entry `" (:id entry) "` hash mismatch for `" rel-str
+                                             "` (expected " expected ", observed " actual ")")
+                               :path [:ledgers (:id entry) :artifact_hashes rel-str]})))]
+              :when (some? err)]
+          err)]
+    (vec findings)))
+
+(defn verify-catalog
+  "Runs full offline `citena.api/verify` (`--public-only --strict`) using the
+  auto-mounted `citena/snapshots/` store from `citena.shell.fs/load-project-dir`,
+  plus custom referential-integrity and ledger `artifact_hashes` `:policy-checks`."
+  [catalog-dir]
+  (result/let-ok [cat (load-catalog catalog-dir {:allow-bundled-fallback? false})
+                  :let [backends-doc {:schema_version 1
+                                      :backends (:backends cat)
+                                      :host_nspawn_caveats (:host-nspawn-caveats cat)}
+                        ref-policy-fn (referential-integrity-policy-check
+                                       backends-doc
+                                       (get-in cat [:project :sources]))
+                        artifact-policy-fn (fn [_g _d _l _o]
+                                             (verify-ledger-artifact-hashes catalog-dir (:project cat)))]
+                  verify-res (citena-api/verify
+                              (:project cat)
+                              {:strict? true
+                               :public-only? true
+                               :source-store (:source-store cat)
+                               :policy-checks [ref-policy-fn artifact-policy-fn]})]
+    (if (:passed verify-res)
+      (result/ok verify-res)
+      (result/err :catalog/verify-failed
+                  (str "Catalog verification failed: " (pr-str (:failures verify-res))
+                       " findings=" (pr-str (:policy_findings verify-res)))))))
