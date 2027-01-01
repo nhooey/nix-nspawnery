@@ -43,7 +43,7 @@ sources:
       path: nixos/lib/testing/run.nix
       presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/lib/testing/run.nix
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   nixpkgs-nix-builder:
     profile: upstream-source
     snapshot:
@@ -59,7 +59,7 @@ sources:
       path: nixos/modules/profiles/nix-builder.nix
       presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/modules/profiles/nix-builder.nix
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   nixpkgs-run-nspawn:
     profile: upstream-source
     snapshot:
@@ -75,7 +75,7 @@ sources:
       path: nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
       presentation_url: https://github.com/NixOS/nixpkgs/blob/08188e72276848880a783b2a36619fe3766f3173/nixos/modules/virtualisation/nspawn-container/run-nspawn/src/run_nspawn/__init__.py
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   nix-darwin-linux-builder:
     profile: upstream-source
     snapshot:
@@ -89,7 +89,7 @@ sources:
       url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
       presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/linux-builder.nix
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   nix-darwin-default-nix:
     profile: upstream-source
     snapshot:
@@ -103,7 +103,7 @@ sources:
       url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
       presentation_url: https://github.com/nix-darwin/nix-darwin/blob/2f904fcb274fc2a2e3b297779c995e099ec3375e/modules/nix/default.nix
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   orbstack-nested-virt:
     profile: upstream-source
     snapshot:
@@ -117,7 +117,7 @@ sources:
       url: https://docs.orbstack.dev/machines/
       presentation_url: https://docs.orbstack.dev/machines/
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   orbstack-nixos-config:
     profile: upstream-source
     snapshot:
@@ -131,7 +131,7 @@ sources:
       url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
       presentation_url: https://github.com/orbstack/orbstack/issues/1211#issuecomment-8044882053
       visibility: public
-      accessed_at: "2026-12-28"
+      version_date: "2026-12-28"
   exp-sandbox-chaos-smoke:
     witness:
       witness_id: w-exp-sandbox-chaos-smoke
